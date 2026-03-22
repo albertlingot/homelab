@@ -85,18 +85,18 @@ resource "proxmox_virtual_environment_vm" "k3s-nodes" {
 
   initialization {
     datastore_id        = var.datastore_id
-    user_data_file_id   = proxmox_virtual_environment_file.cloud_config.id
+    vendor_data_file_id   = proxmox_virtual_environment_file.cloud_config.id
+
+    user_account {
+      username          = "luke"
+      keys              = [var.ssh_public_key]
+    }
 
     ip_config {
       ipv4 {
         address         = "${each.value.ip}/24"
         gateway         = "192.168.30.1"
       }
-    }
-
-    user_account {
-      username          = "luke"
-      keys              = [var.ssh_public_key]
     }
   }
 }
