@@ -32,6 +32,24 @@ variable "proxmox_api_url" {
   default           = "https://192.168.30.50:8006/api2/json"
 }
 
+variable "proxmox_ssh_port" {
+  description       = "Proxmox SSH PORT"
+  type              = number
+  default           = 22
+}
+
+variable "proxmox_ssh_user" {
+  description       = "Proxmox SSH User"
+  type              = string
+  default           = "root"
+}
+
+variable "proxmox_ssh_address" {
+  description       = "Proxmox SSH address"
+  type              = string
+  default           = "192.168.30.50"
+}
+
 variable "proxmox_node" {
   description       = "Proxmox node name (e.g., pve)"
   type              = string

@@ -1,3 +1,22 @@
+resource "proxmox_virtual_environment_file" "cloud_config" {
+  content_type = "snippets"
+  datastore_id = "local"
+  node_name    = var.proxmox_node
+
+  source_raw {
+    data = <<EOF
+#cloud-config
+package_update: true
+packages:
+  - qemu-guest-agent
+runcmd:
+  - systemctl enable qemu-guest-agent
+  - systemctl start qemu-guest-agent
+EOF
+    file_name = "k3s-cloud-config.yaml"
+  }
+}
+
 resource "proxmox_virtual_environment_vm" "k3s-nodes" {
   for_each = var.k3s_nodes
 
@@ -11,7 +30,8 @@ resource "proxmox_virtual_environment_vm" "k3s-nodes" {
   scsi_hardware         = "virtio-scsi-single"
 
   agent {
-    enabled = true
+    enabled             = true
+    timeout             = "10m"
   }
 
   startup {
@@ -65,6 +85,7 @@ resource "proxmox_virtual_environment_vm" "k3s-nodes" {
 
   initialization {
     datastore_id        = var.datastore_id
+    user_data_file_id   = proxmox_virtual_environment_file.cloud_config.id
 
     ip_config {
       ipv4 {
