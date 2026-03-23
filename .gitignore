@@ -26,3 +26,6 @@ override.tf.json
 
 # Temporary Files
 *.swp
+
+# Vault Files
+.vault_pass
