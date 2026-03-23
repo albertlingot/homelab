@@ -9,9 +9,12 @@ resource "proxmox_virtual_environment_file" "cloud_config" {
 package_update: true
 packages:
   - qemu-guest-agent
+  - sudo
+
 runcmd:
   - systemctl enable qemu-guest-agent
   - systemctl start qemu-guest-agent
+  - /usr/sbin/usermod -aG sudo yoda
 EOF
     file_name = "k3s-cloud-config.yaml"
   }
@@ -88,10 +91,11 @@ resource "proxmox_virtual_environment_vm" "k3s-nodes" {
     vendor_data_file_id   = proxmox_virtual_environment_file.cloud_config.id
 
     user_account {
-      username          = "luke"
+      username          = "yoda"
       keys              = [var.ssh_public_key]
+      password          = var.user_password_hash
     }
-
+    
     ip_config {
       ipv4 {
         address         = "${each.value.ip}/24"

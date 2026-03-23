@@ -91,3 +91,9 @@ variable "ssh_public_key" {
   type        = string
   sensitive   = true
 }
+
+variable "user_password_hash" {
+  description = "User Password"
+  type        = string
+  sensitive   = true
+}

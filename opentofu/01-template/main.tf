@@ -3,7 +3,7 @@ resource "proxmox_virtual_environment_download_file" "debian_cloud_image" {
   datastore_id              = var.image_datastore_id
   node_name                 = var.proxmox_node
   url                       = var.cloud_init_image_url 
-  file_name    = "debian-12-cloudimage.img"
+  file_name                 = "debian-12-cloudimage.img"
 }
 
 resource "proxmox_virtual_environment_vm" "debian_template" {
@@ -15,7 +15,7 @@ resource "proxmox_virtual_environment_vm" "debian_template" {
 
   cpu {
     cores                   = var.template_cpu
-    type                    = "x86-64-v2-AES"
+    type                    = "host"
   }
 
   memory {

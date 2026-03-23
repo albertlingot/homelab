@@ -1,0 +1,19 @@
+---
+all:
+  vars:
+    ansible_user: luke
+    ansible_python_interpreter: /usr/bin/python3
+
+  children:
+    k3s_cluster:
+      children:
+        master:
+          hosts:
+            k3s-master-tofu:
+              ansible_host: 192.168.30.130
+        workers:
+          hosts:
+            k3s-worker-1-tofu:
+              ansible_host: 192.168.30.131
+            k3s-worker-2-tofu:
+              ansible_host: 192.168.30.132
