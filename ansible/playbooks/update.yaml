@@ -1,7 +1,0 @@
----
-- name: "Update of all devices"
-  hosts: k3s
-  become: true
-
-  roles:
-    - common

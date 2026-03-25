@@ -1,0 +1,16 @@
+- name: "K3s Worker | Install k3s on worker nodes"
+  ansible.builtin.shell: curl -sfL https://get.k3s.io | sh -
+  environment:
+    K3S_URL: "https://{{ hostvars['k3s-master-tofu']['ansible_host'] }}:6443"
+    K3S_TOKEN: "{{ hostvars['k3s-master-tofu']['k3s_token'] }}"
+    K3S_NODE_NAME: "{{ inventory_hostname }}"
+    INSTALL_K3S_EXEC: "agent"
+  args:
+    creates: /usr/local/bin/k3s
+
+- name: "K3s Worker | Ensure K3s-agent is started"
+  ansible.builtin.systemd:
+    name: k3s-agent
+    state: started
+    enabled: yes
+  become: true
