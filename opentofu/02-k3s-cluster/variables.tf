@@ -12,12 +12,8 @@ variable "k3s_nodes" {
     root_disk_size  = number
     data_disk_size  = number
     add_data_disk   = bool
+    user_password   = string
   }))
-  default = {
-    "k3s-master"    = { id = 110, cpu = 2, sockets = 1, cpu_type = "x86-64-v2-AES", memory = 2048, ip = "192.168.30.130", order = 1, delay = 60, root_disk_size = 32, data_disk_size = 0, add_data_disk = false }
-    "k3s-worker-1"  = { id = 111, cpu = 2, sockets = 1, cpu_type = "x86-64-v2-AES", memory = 2048, ip = "192.168.30.131", order = 2, delay = 0, root_disk_size = 32, data_disk_size = 15, add_data_disk = true }
-    "k3s-worker-2"  = { id = 112, cpu = 2, sockets = 1, cpu_type = "x86-64-v2-AES", memory = 2048, ip = "192.168.30.132", order = 2, delay = 0, root_disk_size = 32, data_disk_size = 15, add_data_disk = true }
-  }
 }
 
 variable "proxmox_api_token" {
@@ -88,12 +84,6 @@ variable "network_bridge" {
 
 variable "ssh_public_key" {
   description = "The public SSH key string to be injected into the VM's authorized_keys for user access."
-  type        = string
-  sensitive   = true
-}
-
-variable "user_password_hash" {
-  description = "User Password"
   type        = string
   sensitive   = true
 }

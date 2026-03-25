@@ -93,7 +93,7 @@ resource "proxmox_virtual_environment_vm" "k3s-nodes" {
     user_account {
       username          = "yoda"
       keys              = [var.ssh_public_key]
-      password          = var.user_password_hash
+      password          = each.value.user_password
     }
     
     ip_config {

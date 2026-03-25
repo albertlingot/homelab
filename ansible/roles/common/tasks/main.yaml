@@ -3,6 +3,10 @@
     update_cache: yes
     upgrade: dist
 
+- name: Set timezone to Europe/Paris
+  community.general.timezone:
+    name: Europe/Paris
+
 - name: "SSH | Secure SSH Configuration"
   ansible.builtin.copy:
     src: 99-ansible-ssh-security.conf
@@ -41,10 +45,10 @@
   changed_when: false
 
 # --- FIREWALL RULES ---
-- name: "Firewall | Allow ssh port (Port {{ ansible_port }})"
+- name: "Firewall | Allow ssh port (Port 2244)"
   community.general.ufw:
     rule: allow
-    port: "{{ ansible_port }}"
+    port: 2244
     proto: tcp
 
 - name: "Firewall | Allow LAN traffic to the cluster"
