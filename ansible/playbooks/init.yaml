@@ -11,3 +11,11 @@
 - name: "Workers Setup"
   hosts: worker
   roles: [worker]
+
+- name: "Master Post Config"
+  hosts: master
+  tasks:
+    - name: "Helm Install"
+      ansible.builtin.import_role:
+        name: master
+        tasks_from: helm.yaml

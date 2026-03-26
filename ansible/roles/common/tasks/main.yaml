@@ -28,6 +28,8 @@
       - ufw
       - tree
       - rsync
+      - open-iscsi 
+      - nfs-common
     state: present
 
 - name: "System | Disable Swap (Required for k3s/k8s)"

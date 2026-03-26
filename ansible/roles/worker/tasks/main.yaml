@@ -14,3 +14,19 @@
     state: started
     enabled: yes
   become: true
+
+# This disk will be used for Longhorn
+- name: "System | Format /dev/sdb disk used for longhorn"
+  community.general.filesystem:
+    fstype: ext4
+    dev: /dev/sdb
+  become: true
+
+- name: "System | Mount disk on /var/lib/longhorn and add it to fstab"
+  ansible.builtin.mount:
+    path: /var/lib/longhorn
+    src: /dev/sdb
+    fstype: ext4
+    opts: defaults
+    state: mounted
+  become: true
