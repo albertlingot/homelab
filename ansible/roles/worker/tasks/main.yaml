@@ -15,17 +15,35 @@
     enabled: yes
   become: true
 
+- name: "Storage | Determine which disk to use"
+  ansible.builtin.set_fact:
+    longhorn_disk: "/dev/{{ item.key }}"
+  loop: "{{ ansible_facts.devices | dict2items }}"
+  when:
+    - item.key is match('^sd[a-z]$')
+    - item.value.partitions | length == 0
+    - item.value.removable == "0"
+    - (item.value.size.split(' ')[0] | float) >= 340
+  loop_control:
+    label: "Check {{ item.key }} : (Size: {{ item.value.size }})"
+
+- name: "Result | Output longhorn disk result"
+  ansible.builtin.debug:
+    msg: 
+      - "{{ inventory_hostname }} analysis done"
+      - "The disk chosen is : {{ longhorn_disk | default('NO DISK FOUND !') }}"
+
 # This disk will be used for Longhorn
 - name: "System | Format /dev/sdb disk used for longhorn"
   community.general.filesystem:
     fstype: ext4
-    dev: /dev/sdb
+    dev: "{{ longhorn_disk }}"
   become: true
 
 - name: "System | Mount disk on /var/lib/longhorn and add it to fstab"
   ansible.builtin.mount:
     path: /var/lib/longhorn
-    src: /dev/sdb
+    src: "{{ longhorn_disk }}"
     fstype: ext4
     opts: defaults
     state: mounted
