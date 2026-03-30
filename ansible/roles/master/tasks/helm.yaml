@@ -5,7 +5,7 @@
     dest: /tmp/get_helm.sh
     mode: '0770'
 
-- name: "Helm | Exécuter le script d'installation"
+- name: "Helm | Execute installation script"
   ansible.builtin.shell: /tmp/get_helm.sh
   args:
     creates: /usr/local/bin/helm
@@ -19,7 +19,7 @@
     force: true
   become: true
 
-- name: "Helm | Nettoyer le script"
+- name: "Helm | Clean"
   ansible.builtin.file:
     path: /tmp/get_helm.sh
     state: absent
@@ -32,6 +32,12 @@
 - name: "Helm | Output Version"
   ansible.builtin.debug:
     msg: "Helm version : {{ helm_version.stdout }}"
+
+- name: "Helm | Helm-diff install"
+  kubernetes.core.helm_plugin:
+    plugin_path: https://github.com/databus23/helm-diff
+    state: present
+  become: true
 
 - name: "LongHorn | Add repo to helm"
   kubernetes.core.helm_repository:
@@ -53,4 +59,56 @@
         defaultClassReplicaCount: 2
       defaultSettings:
         storageMinimalAvailablePercentage: 10
+  become: true
+
+# Install Metallb and set ip pool to a define ip range
+- name: "Metallb | Download Metallb manifest"
+  ansible.builtin.get_url:
+    url: https://raw.githubusercontent.com/metallb/metallb/v0.15.3/config/manifests/metallb-native.yaml
+    dest: /tmp/metallb.yaml
+    mode: '0664'
+
+- name: "Metallb | Apply metallb manifest to the cluster."
+  kubernetes.core.k8s:
+    state: present
+    src: /tmp/metallb.yaml
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+  become: true
+
+- name: "Metallb | Wait for MetalLB controller to be ready (Webhook)"
+  kubernetes.core.k8s_info:
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    api_version: v1
+    kind: Pod
+    namespace: metallb-system
+    label_selectors:
+      - component=controller
+    wait: true
+    wait_condition:
+      type: Ready
+      status: "True"
+    wait_timeout: 120
+
+- name: "Metallb | Apply ip-pool manifest to the cluster"
+  kubernetes.core.k8s:
+    state: present
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    template: metallb-ip-pool.yaml.j2
+  become: true
+
+# Here we are going to set Cloudflare secret with the cloudflare API to be used by Traefik
+- name: "Cloudflare | Copy cloudflare secret manifest"
+  kubernetes.core.k8s:
+    state: present
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    template: cloudflare-secret.yaml.j2
+  become: true
+
+# We need to customize Traefik for HTTPS
+# Doc : https://docs.k3s.io/add-ons/helm#customizing-packaged-components-with-helmchartconfig
+- name: "Traefik | Apply HelmChartConfig for Cloudflare Let's Encrypt"
+  kubernetes.core.k8s:
+    state: present
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    template: traefik-config.yaml.j2
   become: true

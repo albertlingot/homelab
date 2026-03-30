@@ -1,3 +1,10 @@
+- name: "Dependency | Install Kubernetes Python library"
+  ansible.builtin.apt:
+    name: python3-kubernetes
+    state: present
+    update_cache: yes
+  become: true
+
 - name: "K3s Master | Install k3s on master node"
   ansible.builtin.shell: curl -sfL https://get.k3s.io | sh -s - 
   environment:
@@ -28,3 +35,4 @@
 - name: "K3s Master | Set token fact for workers"
   ansible.builtin.set_fact:
     k3s_token: "{{ node_token['content'] | b64decode | trim }}"
+

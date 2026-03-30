@@ -1,0 +1,63 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: longhorn-auth-secret
+  namespace: longhorn-system
+data:
+  users: {{ longhorn_basic_auth }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: longhorn-auth-middleware
+  namespace: longhorn-system
+spec:
+  basicAuth:
+      secret: longhorn-auth-secret
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: longhorn-system
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: longhorn-dashboard-http
+  namespace: longhorn-system                          # Longhorn namespace
+spec:
+  entryPoints:
+    - web                                             # Port 80
+  routes:
+    - match: Host(`longhorn.albertlingot.eu`)             # Domain name
+      kind: Rule
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: longhorn-frontend                     # Longhorn service
+          port: 80                                    # Longhorn service port
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: longhorn-dashboard-https
+  namespace: longhorn-system
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`longhorn.albertlingot.eu`)
+      kind: Rule
+      middlewares:
+        - name: longhorn-auth-middleware
+      services:
+        - name: longhorn-frontend
+          port: 80
+  tls:
+    certResolver: cloudflare
