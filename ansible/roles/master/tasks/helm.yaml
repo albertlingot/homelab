@@ -87,7 +87,8 @@
     wait_condition:
       type: Ready
       status: "True"
-    wait_timeout: 120
+    wait_timeout: 300
+  become: true
 
 - name: "Metallb | Apply ip-pool manifest to the cluster"
   kubernetes.core.k8s:
@@ -111,4 +112,11 @@
     state: present
     kubeconfig: /etc/rancher/k3s/k3s.yaml
     template: traefik-config.yaml.j2
+  become: true
+
+- name: "Longhorn | Apply IngressRoute and Middlewares"
+  kubernetes.core.k8s:
+    state: present
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    template: longhorn-ingress.yaml.j2
   become: true

@@ -6,17 +6,19 @@ metadata:
   namespace: kube-system
 spec:
   valuesContent: |-
+    additionalArguments:
+      - "--certificatesresolvers.cloudflare.acme.dnschallenge.provider=cloudflare"
+      - "--certificatesresolvers.cloudflare.acme.email={{ cloudflare_email }}"
+      - "--certificatesresolvers.cloudflare.acme.storage=/data/acme.json"
+      - "--certificatesresolvers.cloudflare.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53"
+      - "--certificatesresolvers.cloudflare.acme.dnschallenge.delayBeforeCheck=60"
     env:
       - name: CF_DNS_API_TOKEN
         valueFrom:
           secretKeyRef:
             name: cloudflare-api-token-secret
             key: api-token
-    certResolvers:
-      cloudflare:
-        email: "{{ cloudflare_email }}" 
-        dnsChallenge:
-          provider: cloudflare
-          resolvers:
-            - "1.1.1.1:53"
-            - "1.0.0.1:53"
+    # Crucial: Ensure the storage directory is persistent/writable
+    persistence:
+      enabled: true
+      path: /var/lib/traefik

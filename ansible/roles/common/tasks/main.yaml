@@ -47,36 +47,14 @@
   changed_when: false
 
 # --- FIREWALL RULES ---
-- name: "Firewall | Allow ssh port (Port 2244)"
+- name: "UFW | Make sure ufw is disabled"
   community.general.ufw:
-    rule: allow
-    port: 2244
-    proto: tcp
+    state: disabled
+  become: true
 
-- name: "Firewall | Allow LAN traffic to the cluster"
-  community.general.ufw:
-    rule: allow
-    src: "192.168.1.0/24"
-
-- name: "Firewall | Allow LAN traffic to the cluster"
-  community.general.ufw:
-    rule: allow
-    src: "192.168.200.0/24"
-
-- name: "Firewall | Allow intern traffic to each node"
-  community.general.ufw:
-    rule: allow
-    src: "{{ hostvars[item]['ansible_host'] }}"
-  loop: "{{ groups['k3s'] }}"
-
-# 2. Maintenant que les portes légitimes sont ouvertes, on active le firewall
-- name: "Firewall | Enable UFW and set default deny incoming"
-  community.general.ufw:
-    state: enabled
-    policy: deny          # Block everything else
-    direction: incoming
-
-- name: "Firewall | Ensure outgoing traffic is allowed"
-  community.general.ufw:
-    policy: allow 
-    direction: outgoing
+- name: Stop service UFW, if started
+  ansible.builtin.service:
+    name: ufw
+    state: stopped
+    enabled: false
+  become: true
