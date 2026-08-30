@@ -8,7 +8,7 @@
 - name: "K3s Master | Install k3s on master node"
   ansible.builtin.shell: curl -sfL https://get.k3s.io | sh -s - 
   environment:
-    INSTALL_K3S_EXEC: "server --disable servicelb --node-name {{ inventory_hostname  }}"
+    INSTALL_K3S_EXEC: "server --disable servicelb --disable traefik --node-name {{ inventory_hostname  }}"
   args:
     creates: /usr/local/bin/k3s
 

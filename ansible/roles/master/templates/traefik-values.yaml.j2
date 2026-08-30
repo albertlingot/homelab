@@ -1,0 +1,32 @@
+env:
+  - name: CF_DNS_API_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: cloudflare-api-token-secret
+        key: api-token
+
+certResolvers:
+  cloudflare:
+    email: "{{ cloudflare_email }}"
+    dnsChallenge:
+      provider: cloudflare
+      delayBeforeCheck: 60
+      resolvers:
+        - "1.1.1.1:53"
+        - "1.0.0.1:53"
+    storage: /data/acme.json
+
+persistence:
+  enabled: true
+  path: /data
+  size: 128Mi
+  storageClass: local-path
+
+# Enable and expose the Traefik Dashboard
+ingressRoute:
+  dashboard:
+    enabled: true
+    matchRule: Host(`traefik.albertlingot.eu`)
+    entryPoints: ["websecure"]
+    middlewares:
+      - name: traefik-dashboard-auth

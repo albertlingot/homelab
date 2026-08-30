@@ -39,6 +39,24 @@
     state: present
   become: true
 
+- name: "Traefik | Add repo to helm"
+  kubernetes.core.helm_repository:
+    name: traefik
+    repo_url: "https://traefik.github.io/charts"
+  become: true
+
+- name: "Traefik | Deploy Traefik Chart"
+  kubernetes.core.helm:
+    name: traefik
+    chart_ref: traefik/traefik
+    release_namespace: kube-system
+    update_repo_cache: true
+    wait: true
+    values_files:
+      - traefik-values.yaml.j2
+  become: true
+    
+
 - name: "LongHorn | Add repo to helm"
   kubernetes.core.helm_repository:
     name: longhorn
@@ -105,13 +123,11 @@
     template: cloudflare-secret.yaml.j2
   become: true
 
-# We need to customize Traefik for HTTPS
-# Doc : https://docs.k3s.io/add-ons/helm#customizing-packaged-components-with-helmchartconfig
-- name: "Traefik | Apply HelmChartConfig for Cloudflare Let's Encrypt"
+- name: "Traefik | Apply Dashboard Authentication"
   kubernetes.core.k8s:
     state: present
     kubeconfig: /etc/rancher/k3s/k3s.yaml
-    template: traefik-config.yaml.j2
+    template: traefik-dashboard-auth.yaml.j2
   become: true
 
 - name: "Longhorn | Apply IngressRoute and Middlewares"
