@@ -1,8 +1,15 @@
+---
+- name: "K3s Worker | Download K3s installer"
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /tmp/k3s_install.sh
+    mode: "0700"
+
 - name: "K3s Worker | Install k3s on worker nodes"
-  ansible.builtin.shell: curl -sfL https://get.k3s.io | sh -
+  ansible.builtin.command: /tmp/k3s_install.sh
   environment:
     K3S_URL: "https://{{ hostvars['k3s-master-tofu']['ansible_host'] }}:6443"
-    K3S_TOKEN: "{{ hostvars['k3s-master-tofu']['k3s_token'] }}"
+    K3S_TOKEN: "{{ hostvars['k3s-master-tofu']['master_k3s_token'] }}"
     K3S_NODE_NAME: "{{ inventory_hostname }}"
     INSTALL_K3S_EXEC: "agent"
   args:
@@ -12,39 +19,5 @@
   ansible.builtin.systemd:
     name: k3s-agent
     state: started
-    enabled: yes
-  become: true
-
-- name: "Storage | Determine which disk to use"
-  ansible.builtin.set_fact:
-    longhorn_disk: "/dev/{{ item.key }}"
-  loop: "{{ ansible_facts.devices | dict2items }}"
-  when:
-    - item.key is match('^sd[a-z]$')
-    - item.value.partitions | length == 0
-    - item.value.removable == "0"
-    - (item.value.size.split(' ')[0] | float) >= 340
-  loop_control:
-    label: "Check {{ item.key }} : (Size: {{ item.value.size }})"
-
-- name: "Result | Output longhorn disk result"
-  ansible.builtin.debug:
-    msg: 
-      - "{{ inventory_hostname }} analysis done"
-      - "The disk chosen is : {{ longhorn_disk | default('NO DISK FOUND !') }}"
-
-# This disk will be used for Longhorn
-- name: "System | Format /dev/sdb disk used for longhorn"
-  community.general.filesystem:
-    fstype: ext4
-    dev: "{{ longhorn_disk }}"
-  become: true
-
-- name: "System | Mount disk on /var/lib/longhorn and add it to fstab"
-  ansible.builtin.mount:
-    path: /var/lib/longhorn
-    src: "{{ longhorn_disk }}"
-    fstype: ext4
-    opts: defaults
-    state: mounted
+    enabled: true
   become: true

@@ -1,6 +1,7 @@
+---
 - name: "System | Update APT cache and upgrade packages"
   ansible.builtin.apt:
-    update_cache: yes
+    update_cache: true
     upgrade: dist
 
 - name: Set timezone to Europe/Paris
@@ -13,9 +14,10 @@
     dest: /etc/ssh/sshd_config.d/99-ansible-ssh-security.conf
     owner: root
     group: root
-    mode: '0644'
-    validate: /usr/sbin/sshd -t -f %s     # Create the file in /temp and verify ssh conf 
-  notify: Restart SSH                     # Call Handlers Restart SSH
+    mode: "0644"
+    # Create the file in /temp and verify ssh conf
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart SSH # Call Handlers Restart SSH
 
 - name: "System | Install base tools"
   ansible.builtin.apt:
@@ -28,12 +30,11 @@
       - ufw
       - tree
       - rsync
-      - open-iscsi 
       - nfs-common
     state: present
 
 - name: "System | Disable Swap (Required for k3s/k8s)"
-  ansible.builtin.mount:
+  ansible.posix.mount:
     name: "{{ item }}"
     fstype: swap
     state: absent
