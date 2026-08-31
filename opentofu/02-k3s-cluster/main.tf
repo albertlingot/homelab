@@ -1,106 +1,172 @@
-resource "proxmox_virtual_environment_file" "cloud_config" {
-  content_type = "snippets"
-  datastore_id = "local"
-  node_name    = var.proxmox_node
-
-  source_raw {
-    data = <<EOF
-#cloud-config
-package_update: true
-packages:
-  - qemu-guest-agent
-  - sudo
-
-runcmd:
-  - systemctl enable qemu-guest-agent
-  - systemctl start qemu-guest-agent
-  - /usr/sbin/usermod -aG sudo yoda
-EOF
-    file_name = "k3s-cloud-config.yaml"
-  }
+resource "proxmox_download_file" "talos_image" {
+  content_type            = "iso"
+  datastore_id            = var.image_datastore_id
+  node_name               = var.proxmox_node
+  url                     = "https://factory.talos.dev/image/${var.talos_image_factory_id}/v${var.talos_version}/nocloud-amd64.raw.xz"
+  decompression_algorithm = "zst"
+  file_name               = "talos-v${var.talos_version}-nocloud-amd64.img"
+  overwrite               = false
 }
 
-resource "proxmox_virtual_environment_vm" "k3s-nodes" {
-  for_each = var.k3s_nodes
+resource "proxmox_virtual_environment_vm" "k8s_nodes" {
+  for_each = var.k8s_nodes
 
   # VM Configuration
-  name                  = each.key
-  vm_id                 = each.value.id
-  node_name             = var.proxmox_node
-  description           = "Nodes VM created by OpenTofu on ${timestamp()}"
-
-  keyboard_layout       = var.keyboard
-  scsi_hardware         = "virtio-scsi-single"
+  name            = each.key
+  vm_id           = each.value.id
+  node_name       = var.proxmox_node
+  description     = "Nodes VM created by OpenTofy on ${timestamp()}"
+  tags            = ["opentofu", "talos"]
+  stop_on_destroy = true
+  on_boot         = true
 
   agent {
-    enabled             = true
-    timeout             = "10m"
+    enabled = true
+    timeout = "10m"
   }
 
   startup {
-    order               = each.value.order
-    up_delay            = each.value.delay
-    down_delay          = 60
+    order      = each.value.order
+    up_delay   = each.value.delay
+    down_delay = 60
   }
 
-  # Clone from Template
-  clone {
-    vm_id               = var.template_vm_id
-    full                = true
-    datastore_id        = var.datastore_id
-    node_name           = var.template_node_name
-  }
-  
   cpu {
-    cores               = each.value.cpu
-    sockets             = each.value.sockets
-    type                = each.value.cpu_type
+    cores   = each.value.cpu
+    sockets = each.value.sockets
+    type    = each.value.cpu_type
   }
 
   memory {
-    dedicated           = each.value.memory
+    dedicated = each.value.memory
   }
 
   network_device {
-      bridge            = var.network_bridge
-      model             = "virtio"
-      firewall          = true
+    bridge   = var.network_bridge
+    model    = "virtio"
+    firewall = true
   }
 
   disk {
-      datastore_id      = var.datastore_id
-      interface         = "scsi0"
-      iothread          = true
-      discard           = "on"
-      size              = each.value.root_disk_size
+    datastore_id = var.vm_datastore_id
+    interface    = "scsi0"
+    iothread     = true
+    discard      = "on"
+    file_id      = proxmox_download_file.talos_image.id
+    size         = each.value.root_disk_size
   }
 
   dynamic "disk" {
-    for_each            = each.value.add_data_disk ? [1] : []
+    for_each = each.value.add_data_disk ? [1] : []
     content {
-      datastore_id      = var.datastore_id
-      interface         = "scsi1"
-      iothread          = true
-      discard           = "on"
-      size              = each.value.data_disk_size
+      datastore_id = var.vm_datastore_id
+      interface    = "scsi1"
+      iothread     = true
+      discard      = "on"
+      size         = each.value.data_disk_size
     }
   }
 
   initialization {
-    datastore_id        = var.datastore_id
-    vendor_data_file_id   = proxmox_virtual_environment_file.cloud_config.id
+    datastore_id = var.vm_datastore_id
 
-    user_account {
-      username          = "yoda"
-      keys              = [var.ssh_public_key]
-      password          = each.value.user_password
-    }
-    
     ip_config {
       ipv4 {
-        address         = "${each.value.ip}/24"
-        gateway         = "192.168.30.1"
+        address = "${each.value.ip}/24"
+        gateway = "192.168.30.1"
       }
     }
   }
 }
+
+resource "talos_machine_secrets" "machine_secrets" {
+  talos_version = "v${var.talos_version}"
+}
+
+locals {
+  node_ips                = [for node in var.k8s_nodes : node.ip]
+  install_image           = "factory.talos.dev/installer/${var.talos_image_factory_id}:v${var.talos_version}"
+  primary_control_node_ip = local.node_ips[0]
+  cluster_endpoint        = "https://${var.cluster_vip}:6443"
+}
+
+data "talos_client_configuration" "client_config" {
+  cluster_name         = var.cluster_name
+  client_configuration = talos_machine_secrets.machine_secrets.client_configuration
+  endpoints            = local.node_ips
+  nodes                = local.node_ips
+}
+
+data "talos_machine_configuration" "control_machine_config" {
+  cluster_name       = var.cluster_name
+  cluster_endpoint   = local.cluster_endpoint
+  machine_type       = "controlplane"
+  machine_secrets    = talos_machine_secrets.machine_secrets.machine_secrets
+  kubernetes_version = "v${var.kubernetes_version}"
+  talos_version      = "v${var.talos_version}"
+
+  config_patches = [
+    yamlencode({
+      machine = {
+        install = {
+          disk  = "/dev/sda"
+          image = local.install_image
+        }
+        network = {
+          nameservers = ["192.168.30.1", "1.1.1.1"]
+          interfaces = [{
+            interface = "eth0"
+            vip = {
+              ip = var.cluster_vip
+            }
+          }]
+        }
+
+      }
+      cluster = {
+        network = {
+          cni = {
+            name = "none"
+          }
+        }
+        proxy = {
+          disabled = true
+        }
+        allowSchedulingOnControlPlanes = true
+      }
+    })
+  ]
+}
+
+resource "talos_machine_configuration_apply" "control_machine_config_apply" {
+  for_each                    = var.k8s_nodes
+  depends_on                  = [proxmox_virtual_environment_vm.k8s_nodes]
+  client_configuration        = talos_machine_secrets.machine_secrets.client_configuration
+  machine_configuration_input = data.talos_machine_configuration.control_machine_config.machine_configuration
+  node                        = each.value.ip
+}
+
+resource "talos_machine_bootstrap" "bootstrap" {
+  depends_on           = [talos_machine_configuration_apply.control_machine_config_apply]
+  client_configuration = talos_machine_secrets.machine_secrets.client_configuration
+  node                 = local.primary_control_node_ip
+  endpoint             = local.primary_control_node_ip
+}
+
+
+resource "talos_cluster_kubeconfig" "kubeconfig" {
+  depends_on           = [talos_machine_bootstrap.bootstrap]
+  client_configuration = talos_machine_secrets.machine_secrets.client_configuration
+  node                 = local.primary_control_node_ip
+}
+
+output "talosconfig" {
+  value     = data.talos_client_configuration.client_config.talos_config
+  sensitive = true
+}
+
+output "kubeconfig" {
+  value     = resource.talos_cluster_kubeconfig.kubeconfig.kubeconfig_raw
+  sensitive = true
+}
+

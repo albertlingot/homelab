@@ -28,3 +28,54 @@ Before starting, ensure you have:
 - OpenTofu installed on your local machine (v1.0+)
 - API token to access Proxmox API
 - SSH Access enabled on the Proxmox node for snippet deployment 
+
+
+```bash
+# Create local configuration directories
+mkdir -p ~/.kube ~/.talos
+
+# Extract kubeconfig for kubectl
+tofu output -raw kubeconfig > ~/.kube/config
+chmod 600 ~/.kube/config
+
+# Extract talosconfig for talosctl
+tofu output -raw talosconfig > ~/.talos/config
+chmod 600 ~/.talos/config
+
+
+talosctl config endpoint 192.168.30.130
+talosctl config node 192.168.30.131
+
+# Check Talos OS health across your nodes
+talosctl health
+
+# Check Kubernetes cluster status
+kubectl get nodes
+```
+
+## Install Cilium
+
+```bash
+# 1. Install Gateway API CRDs (Required before enabling gatewayAPI)
+kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml
+
+# 2. Add & Update Cilium Helm Repository
+helm repo add cilium https://helm.cilium.io/
+helm repo update
+
+# 3. Install Cilium for Talos Linux
+helm install cilium cilium/cilium \
+  --namespace kube-system \
+  --version 1.19.2 \
+  --set kubeProxyReplacement=true \
+  --set k8sServiceHost=192.168.30.130 \
+  --set k8sServicePort=6443 \
+  --set cgroup.autoMount.enabled=false \
+  --set cgroup.hostRoot=/sys/fs/cgroup \
+  --set l2announcements.enabled=true \
+  --set externalIPs.enabled=true \
+  --set gatewayAPI.enabled=true \
+  --set ipam.mode=kubernetes \
+  --set operator.replicas=2 \
+  --set securityContext.privileged=true
+```
