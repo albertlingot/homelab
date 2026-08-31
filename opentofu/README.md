@@ -32,13 +32,13 @@ of 3 VMs.
 
 ## Architecture & Infrastructure Overview
 1. Image Management
-The proxmox_virtual_environment_download_file resource directly pulls the specified Talos Linux .raw.xz image from the Talos Image Factory into Proxmox storage, decompressing it via Zstandard (zst) on the fly.  
+- The proxmox_virtual_environment_download_file resource directly pulls the specified Talos Linux .raw.xz image from the Talos Image Factory into Proxmox storage, decompressing it via Zstandard (zst) on the fly.  
 2. VM Provisioning (proxmox_virtual_environment_vm)
 - High-Performance Storage: Configured with scsi_hardware = "virtio-scsi-single" and iothread = true to allow dedicated IO threads per disk.
 - Dynamic Data Disks: Uses dynamic blocks to conditionally attach dedicated secondary storage disks (scsi1) based on the add_data_disk variable map.
 - QEMU Guest Agent: Enabled inside the VM configuration to report runtime network state and IPs back to OpenTofu.
 - Sequential Booting: Applies startup delays (up_delay) and execution orders (order) to prevent storage I/O bottlenecks during cluster deployment.
-3. Talos Configuration (talos_*)
+3. Talos Configuration
 - CNI Hand-off: Cluster CNI is explicitly set to name = "none" to prepare the cluster for Cilium.
 - Kube-Proxy Disabled: Disables standard kube-proxy (proxy.disabled = true) to enable Cilium eBPF host-routing replacement.
 - Control Plane Scheduling: allowSchedulingOnControlPlanes is set to true to utilize all control plane nodes for workload scheduling.
