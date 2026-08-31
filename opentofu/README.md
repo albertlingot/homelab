@@ -1,59 +1,154 @@
-# Deploying a simple Linux VM to my Proxmox server
+# Deploy k8s cluster
 
-In order to learn automation and Infrastructure as Code, I decided to use OpenTofu in order to 
-create in a declarative way my VMs on my Proxmox server. I could have used Terraform but I wanted to 
-stick with open-source tools.
+In order to learn automation and Infrastructure as Code, I decided to use OpenTofu in order to create in a declarative way my VMs on my Proxmox server. I could have used Terraform but I wanted to stick with open-source tools.
 
-This directory contains all the OpenTofu configurations required to provision the infrastructure for 
-my Kubernetes (K3s) homelab environment.
+As stated before, I'm going to use Opentofu to provision VMs in order to configure Talos Linux. After the VMs provision with opentofu, Cilium will be setup in order to use it as the Container Network Interface.
 
-## 📂 Architecture & Directory Structure
+This OpenTofu configuration automates the deployment of a high-availability Talos Linux Kubernetes cluster on Proxmox VE. It handles image downloading, virtual machine creation, Talos machine configuration generation, cluster bootstrapping, and kubeconfig/talosconfig extraction.
 
-To maintain a clean state, ensure safety against accidental deletions, and separate the lifecycles of 
-different components, the infrastructure is split into independent stacks:
-
-* **[`01-template/`](./01-template/README.md) - The "Factory"**
-  Handles the downloading of the official Debian 12 Cloud-Init image and provisions the base Proxmox 
-Template. This ensures our base image is always clean, reproducible, and ready to be cloned.
-  
-* **[`02-k3s-cluster/`](./02-k3s-cluster/README.md) - The "Production"**
-  Handles the actual deployment of the K3s nodes (Master and Workers). It clones the template created in 
-step 1, provisions dynamic data disks, configures IP addresses, and injects the QEMU Guest Agent & SSH 
-keys via Proxmox Snippets (Vendor Data).
-
-## Prerequities
-Before starting, ensure you have:
-- Proxmox VE installed and accessible,
-- VM template already created (see related post: )
-- OpenTofu installed on your local machine (v1.0+)
-- API token to access Proxmox API
-- SSH Access enabled on the Proxmox node for snippet deployment 
-
+## To run this Terraform config
 
 ```bash
-# Create local configuration directories
+tofu init
+tofu plan -var-file "secrets.tfvars"
+tofu apply -var-file "secrets.tfvars" -parallelism=2
+tofu destroy -var-file "secrets.tfvars"
+```
+
+I use the option '-parallelism=2' because the I/O on my homelab cannot handle the simultaneous cloning
+of 3 VMs. 
+
+## Prerequisities
+
+- Proxmox VE Server: Accessible via API and SSH.  
+- OpenTofu: Installed locally (v1.0+).  
+- Credentials: A Proxmox API token and SSH access for provisioning.  
+- Talos Image: Pre-built image schematic from the Talos Image Factory containing the qemu-guest-agent, iscsi-tools, and util-linux-tools extensions.
+
+## Providers used
+
+- Proxmox : bpg/proxmox:0.111.1, it handles images and VM provisioning on PVE.
+- talos : siderolabs/talos:0.11.0, Generates machine secrets, applies OS configs, and bootstraps the cluster. 
+
+## Architecture & Infrastructure Overview
+1. Image Management
+The proxmox_virtual_environment_download_file resource directly pulls the specified Talos Linux .raw.xz image from the Talos Image Factory into Proxmox storage, decompressing it via Zstandard (zst) on the fly.  
+2. VM Provisioning (proxmox_virtual_environment_vm)
+- High-Performance Storage: Configured with scsi_hardware = "virtio-scsi-single" and iothread = true to allow dedicated IO threads per disk.
+- Dynamic Data Disks: Uses dynamic blocks to conditionally attach dedicated secondary storage disks (scsi1) based on the add_data_disk variable map.
+- QEMU Guest Agent: Enabled inside the VM configuration to report runtime network state and IPs back to OpenTofu.
+- Sequential Booting: Applies startup delays (up_delay) and execution orders (order) to prevent storage I/O bottlenecks during cluster deployment.
+3. Talos Configuration (talos_*)
+- CNI Hand-off: Cluster CNI is explicitly set to name = "none" to prepare the cluster for Cilium.
+- Kube-Proxy Disabled: Disables standard kube-proxy (proxy.disabled = true) to enable Cilium eBPF host-routing replacement.
+- Control Plane Scheduling: allowSchedulingOnControlPlanes is set to true to utilize all control plane nodes for workload scheduling.
+- Virtual IP (VIP): Configures shared cluster API VIP access across control plane interfaces (eth0).  
+
+## Talos Image
+Use the [Talos Image Factory](https://factory.talos.dev/) in order to find images to download.
+Settings I chose : 
+- Cloud server
+- Look for latest version, mine : 1.13.9
+- Nocloud (again, Proxmox)
+- amd64
+- qemu-guest-agent System extension (important for Proxmox), iscsi-tools and util-linux-tools for LongHorn
+
+## Secrets
+Your secrets.tfvars should look like this :
+
+```
+# --- AUTHENTICATION & ENDPOINT ---
+proxmox_api_url   = "https://192.168.30.50:8006/api2/json"
+proxmox_api_token = "API_TOKEN"
+
+# --- INFRASTRUCTURE SETTINGS ---
+proxmox_node       = "pve1"
+image_datastore_id = "local"
+vm_datastore_id    = "local-lvm"
+network_bridge     = "vmbr0"
+keyboard           = "fr"
+
+# --- SSH ACCESS ---
+proxmox_ssh_user = "root"
+proxmox_ssh_port = 2244
+
+# --- TALOS CONFIGURATION ---
+talos_version          = "1.13.9"
+talos_image_factory_id = "88d1f7a5c4f1d3aba7df787c448c1d3d008ed29cfb34af53fa0df4336a56040b"
+cluster_vip            = "192.168.30.130"
+kubernetes_version     = "1.36.4"
+
+# --- NODES CONFIGURATION ---
+k8s_nodes = {
+  "k8s-cp-1" = {
+    id             = 110
+    cpu            = 2
+    sockets        = 1
+    cpu_type       = "x86-64-v2-AES"
+    memory         = 8192
+    ip             = "192.168.30.131"
+    order          = 1
+    delay          = 60
+    root_disk_size = 40
+    data_disk_size = 230
+    add_data_disk  = true
+  }
+  "k8s-cp-2" = {
+    id             = 111
+    cpu            = 2
+    sockets        = 1
+    cpu_type       = "x86-64-v2-AES"
+    memory         = 8192
+    ip             = "192.168.30.132"
+    order          = 2
+    delay          = 0
+    root_disk_size = 40
+    data_disk_size = 230
+    add_data_disk  = true
+  }
+  "k8s-cp-3" = {
+    id             = 112
+    cpu            = 2
+    sockets        = 1
+    cpu_type       = "x86-64-v2-AES"
+    memory         = 8192
+    ip             = "192.168.30.133"
+    order          = 2
+    delay          = 0
+    root_disk_size = 40
+    data_disk_size = 230
+    add_data_disk  = true
+  }
+}
+```
+
+## Extract Cluster Credentials
+Export the generated client configurations directly to your local environment:  
+```bash
 mkdir -p ~/.kube ~/.talos
 
-# Extract kubeconfig for kubectl
+# Extract Kubeconfig
 tofu output -raw kubeconfig > ~/.kube/config
 chmod 600 ~/.kube/config
 
-# Extract talosconfig for talosctl
+# Extract Talosconfig
 tofu output -raw talosconfig > ~/.talos/config
 chmod 600 ~/.talos/config
 
-
+# Configure endpoint target
 talosctl config endpoint 192.168.30.130
 talosctl config node 192.168.30.131
 
-# Check Talos OS health across your nodes
+# Check Talos OS health & Node status 
 talosctl health
-
-# Check Kubernetes cluster status
 kubectl get nodes
 ```
 
+Node Status will be Notready since there are no CNI installed. After Cilium installation and setup, it will be working.
+
 ## Install Cilium
+
+Deploy Cilium with Talos-specific paths (redirecting CNI binaries to /var/lib/cni/bin to accommodate Talos's read-only filesystem):
 
 ```bash
 # 1. Install Gateway API CRDs (Required before enabling gatewayAPI)

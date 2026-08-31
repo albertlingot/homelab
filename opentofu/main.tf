@@ -20,6 +20,9 @@ resource "proxmox_virtual_environment_vm" "k8s_nodes" {
   stop_on_destroy = true
   on_boot         = true
 
+  # Enable the VirtIO SCSI Single Controller for iothread support
+  scsi_hardware = "virtio-scsi-single"
+
   agent {
     enabled = true
     timeout = "10m"
