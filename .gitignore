@@ -29,3 +29,10 @@ override.tf.json
 
 # Vault Files
 .vault_pass
+
+# ignore all secrets yaml variants
+secrets*.yaml
+keys.txt
+
+# Allow encrypted ones
+!secrets.encrypted.yaml

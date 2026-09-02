@@ -39,3 +39,5 @@ Most of these tech choices have been made because I wanted to use them.
 ## Summary
 
 - [Talos Linux on Proxmox with Opentofu](opentofu/README.md)
+
+- [Kubernetes Infrastructure](kubernetes/README.md)

@@ -53,6 +53,27 @@ Settings I chose :
 - amd64
 - qemu-guest-agent System extension (important for Proxmox), iscsi-tools and util-linux-tools for LongHorn
 
+- Add custom machine configuration for the partitions to be encrypted : 
+```yaml
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: STATE
+encryption:
+  provider: luks2
+  keys:
+    - nodeID: {}
+      slot: 0
+---
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: EPHEMERAL
+encryption:
+  provider: luks2
+  keys:
+    - nodeID: {}
+      slot: 0
+```
+
 ## Secrets
 Your secrets.tfvars should look like this :
 
@@ -167,6 +188,7 @@ helm install cilium cilium/cilium \
   --set k8sServicePort=6443 \
   --set cgroup.autoMount.enabled=false \
   --set cgroup.hostRoot=/sys/fs/cgroup \
+  --set cni.binPath=/var/lib/cni/bin \
   --set l2announcements.enabled=true \
   --set externalIPs.enabled=true \
   --set gatewayAPI.enabled=true \

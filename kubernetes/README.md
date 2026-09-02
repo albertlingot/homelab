@@ -1,0 +1,29 @@
+# Kubernetes Infrastructure
+
+## Secret Management (SOPS+Age)
+
+Encrypt secrets and commit the ciphertext. SOPS, Bitnami Sealed Secrets. The ciphertext lives in git. Decryption happens at apply time, either by the controller or by the CI runner. Git remains the single source of truth including secrets, because the plaintext can always be recovered by whoever holds the decryption key. This is the approach this article covers.
+
+Reference secrets from git but store values elsewhere using an operator. External Secrets Operator creates Kubernetes Secrets from external stores using CRDs committed to git — the values themselves never touch git. Covered separately.
+
+## Configure .sops.yaml for the Repository
+
+.sops.yaml at repository root tells SOPS which encryption keys to use for which file paths. Path matching uses Go’s regexp syntax against file paths relative to .sops.yaml.
+
+```yaml
+- path_regex: .*secrets/.*\.yaml$
+    age: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p,
+    encrypted_regex: '^(data|stringData|password|secret|key|token|credential|connectionString)$'
+```
+
+The encrypted_regex is a field name filter. Only fields whose keys match this regex have their values encrypted. Everything else — apiVersion, kind, metadata.name, metadata.namespace — stays plaintext, keeping the manifest diff-able and readable.
+
+Verify the regex covers your actual field names before committing secrets. If your application uses connectionString or DATABASE_URL as field names, add them explicitly. A field that does not match stays plaintext silently.
+
+## Sources
+
+- [SOPS + Age withoout Secrets Server](https://www.systemshardening.com/articles/cicd/sops-age-gitops-secrets/)
+
+- [SOPS](https://getsops.io/docs/)
+
+- [Age](https://github.com/FiloSottile/age)
