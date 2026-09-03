@@ -36,6 +36,8 @@ repoServer:
       image: viaductai/ksops:v4.3.2
       command: [/var/run/argocd/argocd-cmp-server]
       securityContext:
+        seccompProfile:
+          type: RuntimeDefault
         runAsUser: 999
         runAsGroup: 999
         runAsNonRoot: true
