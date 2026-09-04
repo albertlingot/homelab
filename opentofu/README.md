@@ -53,27 +53,6 @@ Settings I chose :
 - amd64
 - qemu-guest-agent System extension (important for Proxmox), iscsi-tools and util-linux-tools for LongHorn
 
-- Add custom machine configuration for the partitions to be encrypted : 
-```yaml
-apiVersion: v1alpha1
-kind: VolumeConfig
-name: STATE
-encryption:
-  provider: luks2
-  keys:
-    - nodeID: {}
-      slot: 0
----
-apiVersion: v1alpha1
-kind: VolumeConfig
-name: EPHEMERAL
-encryption:
-  provider: luks2
-  keys:
-    - nodeID: {}
-      slot: 0
-```
-
 ## Secrets
 Your secrets.tfvars should look like this :
 
@@ -90,7 +69,7 @@ network_bridge     = "vmbr0"
 keyboard           = "fr"
 
 # --- SSH ACCESS ---
-proxmox_ssh_user = "root"
+proxmox_ssh_user = "root" # booooooooooooooooooooooooooo
 proxmox_ssh_port = 2244
 
 # --- TALOS CONFIGURATION ---
@@ -102,43 +81,49 @@ kubernetes_version     = "1.36.4"
 # --- NODES CONFIGURATION ---
 k8s_nodes = {
   "k8s-cp-1" = {
-    id             = 110
-    cpu            = 2
-    sockets        = 1
-    cpu_type       = "x86-64-v2-AES"
-    memory         = 8192
-    ip             = "192.168.30.131"
-    order          = 1
-    delay          = 60
-    root_disk_size = 40
-    data_disk_size = 230
-    add_data_disk  = true
+    id              = 110
+    cpu             = 2
+    sockets         = 1
+    cpu_type        = "x86-64-v2-AES"
+    memory          = 6144
+    ip              = "192.168.30.131"
+    order           = 1
+    delay           = 60
+    root_disk_size  = 40
+    data_disk_size  = 0
+    add_data_disk   = false
+    is_controlplane = true
+    encryption      = true
   }
   "k8s-cp-2" = {
-    id             = 111
-    cpu            = 2
-    sockets        = 1
-    cpu_type       = "x86-64-v2-AES"
-    memory         = 8192
-    ip             = "192.168.30.132"
-    order          = 2
-    delay          = 0
-    root_disk_size = 40
-    data_disk_size = 230
-    add_data_disk  = true
+    id              = 111
+    cpu             = 2
+    sockets         = 1
+    cpu_type        = "x86-64-v2-AES"
+    memory          = 12288
+    ip              = "192.168.30.132"
+    order           = 2
+    delay           = 0
+    root_disk_size  = 40
+    data_disk_size  = 340
+    add_data_disk   = true
+    is_controlplane = false
+    encryption      = true
   }
   "k8s-cp-3" = {
-    id             = 112
-    cpu            = 2
-    sockets        = 1
-    cpu_type       = "x86-64-v2-AES"
-    memory         = 8192
-    ip             = "192.168.30.133"
-    order          = 2
-    delay          = 0
-    root_disk_size = 40
-    data_disk_size = 230
-    add_data_disk  = true
+    id              = 112
+    cpu             = 2
+    sockets         = 1
+    cpu_type        = "x86-64-v2-AES"
+    memory          = 12288
+    ip              = "192.168.30.133"
+    order           = 2
+    delay           = 0
+    root_disk_size  = 40
+    data_disk_size  = 340
+    add_data_disk   = true
+    is_controlplane = false
+    encryption      = true
   }
 }
 ```
@@ -167,32 +152,3 @@ kubectl get nodes
 
 Node Status will be Notready since there are no CNI installed. After Cilium installation and setup, it will be working.
 
-## Install Cilium
-
-Deploy Cilium with Talos-specific paths (redirecting CNI binaries to /var/lib/cni/bin to accommodate Talos's read-only filesystem):
-
-```bash
-# 1. Install Gateway API CRDs (Required before enabling gatewayAPI)
-kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml
-
-# 2. Add & Update Cilium Helm Repository
-helm repo add cilium https://helm.cilium.io/
-helm repo update
-
-# 3. Install Cilium for Talos Linux
-helm install cilium cilium/cilium \
-  --namespace kube-system \
-  --version 1.19.2 \
-  --set kubeProxyReplacement=true \
-  --set k8sServiceHost=192.168.30.130 \
-  --set k8sServicePort=6443 \
-  --set cgroup.autoMount.enabled=false \
-  --set cgroup.hostRoot=/sys/fs/cgroup \
-  --set cni.binPath=/var/lib/cni/bin \
-  --set l2announcements.enabled=true \
-  --set externalIPs.enabled=true \
-  --set gatewayAPI.enabled=true \
-  --set ipam.mode=kubernetes \
-  --set operator.replicas=2 \
-  --set securityContext.privileged=true
-```

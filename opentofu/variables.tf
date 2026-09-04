@@ -1,30 +1,20 @@
 variable "k8s_nodes" {
   description = "Cluster Nodes configuration"
   type = map(object({
-    id             = number
-    cpu            = number
-    sockets        = number
-    cpu_type       = string
-    memory         = number
-    ip             = string
-    order          = number
-    delay          = number
-    root_disk_size = number
-    data_disk_size = number
-    add_data_disk  = bool
+    id              = number
+    cpu             = number
+    sockets         = number
+    cpu_type        = string
+    memory          = number
+    ip              = string
+    order           = number
+    delay           = number
+    root_disk_size  = number
+    data_disk_size  = number
+    add_data_disk   = bool
+    is_controlplane = bool
+    encryption      = bool
   }))
-}
-
-variable "proxmox_api_token" {
-  description = "Opentofu-bot's API Token"
-  type        = string
-  sensitive   = true
-}
-
-variable "proxmox_api_url" {
-  description = "Proxmox API URL"
-  type        = string
-  default     = "https://192.168.30.50:8006/api2/json"
 }
 
 variable "proxmox_ssh_port" {
@@ -43,6 +33,18 @@ variable "proxmox_ssh_address" {
   description = "Proxmox SSH address"
   type        = string
   default     = "192.168.30.50"
+}
+
+variable "proxmox_api_token" {
+  description = "Opentofu-bot's API Token"
+  type        = string
+  sensitive   = true
+}
+
+variable "proxmox_api_url" {
+  description = "Proxmox API URL"
+  type        = string
+  default     = "https://192.168.30.50:8006/api2/json"
 }
 
 variable "proxmox_node" {

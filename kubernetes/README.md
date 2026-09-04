@@ -76,6 +76,11 @@ helm upgrade --install argocd argo/argo-cd \
                         -f bootstrap/argocd/argocd-values.yaml
 ```
 
+### Setup
+
+## TODO
+Make Argocd conenct to github. Make root application. Test Secret with sops + verification. 
+
 
 ## Sources
 

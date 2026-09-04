@@ -88,6 +88,7 @@ resource "talos_machine_secrets" "machine_secrets" {
 
 locals {
   node_ips                = [for node in var.k8s_nodes : node.ip]
+  controlplane_ips        = [for node in var.k8s_nodes : node.ip if node.is_controlplane]
   install_image           = "factory.talos.dev/installer/${var.talos_image_factory_id}:v${var.talos_version}"
   primary_control_node_ip = local.node_ips[0]
   cluster_endpoint        = "https://${var.cluster_vip}:6443"
@@ -96,10 +97,11 @@ locals {
 data "talos_client_configuration" "client_config" {
   cluster_name         = var.cluster_name
   client_configuration = talos_machine_secrets.machine_secrets.client_configuration
-  endpoints            = local.node_ips
+  endpoints            = local.controlplane_ips
   nodes                = local.node_ips
 }
 
+# Controlplane Config
 data "talos_machine_configuration" "control_machine_config" {
   cluster_name       = var.cluster_name
   cluster_endpoint   = local.cluster_endpoint
@@ -115,6 +117,70 @@ data "talos_machine_configuration" "control_machine_config" {
           disk  = "/dev/sda"
           image = local.install_image
         }
+        network = {
+          nameservers = ["192.168.30.1", "1.1.1.1"]
+          interfaces = [{
+            interface = "eth0"
+            vip       = { ip = var.cluster_vip }
+          }]
+        }
+
+      }
+      cluster = {
+        network = {
+          cni = { name = "none" }
+        }
+        proxy                          = { disabled = true }
+        allowSchedulingOnControlPlanes = true
+      }
+    })
+  ]
+}
+
+# Worker Config
+data "talos_machine_configuration" "worker_machine_config" {
+  cluster_name       = var.cluster_name
+  cluster_endpoint   = local.cluster_endpoint
+  machine_type       = "worker"
+  machine_secrets    = talos_machine_secrets.machine_secrets.machine_secrets
+  kubernetes_version = "v${var.kubernetes_version}"
+  talos_version      = "v${var.talos_version}"
+
+  config_patches = [
+    yamlencode({
+      machine = {
+        nodeLabels = {
+          "node-role.kubernetes.io/worker" = ""
+        }
+        install = {
+          disk  = "/dev/sda"
+          image = local.install_image
+        }
+        network = {
+          nameservers = ["192.168.30.1", "1.1.1.1"]
+        }
+      }
+      cluster = {
+        network = {
+          cni = { name = "none" }
+        }
+        proxy = { disabled = true }
+      }
+    })
+  ]
+}
+
+resource "talos_machine_configuration_apply" "machine_config_apply" {
+  for_each                    = var.k8s_nodes
+  depends_on                  = [proxmox_virtual_environment_vm.k8s_nodes]
+  client_configuration        = talos_machine_secrets.machine_secrets.client_configuration
+  machine_configuration_input = each.value.is_controlplane ? data.talos_machine_configuration.control_machine_config.machine_configuration : data.talos_machine_configuration.worker_machine_config.machine_configuration
+  node                        = each.value.ip
+
+  # Applies LUKS2 patch only if encryption == true for this node
+  config_patches = each.value.encryption ? [
+    yamlencode({
+      machine = {
         systemDiskEncryption = {
           state = {
             provider = "luks2"
@@ -125,42 +191,13 @@ data "talos_machine_configuration" "control_machine_config" {
             keys     = [{ nodeID = {} }]
           }
         }
-        network = {
-          nameservers = ["192.168.30.1", "1.1.1.1"]
-          interfaces = [{
-            interface = "eth0"
-            vip = {
-              ip = var.cluster_vip
-            }
-          }]
-        }
-
-      }
-      cluster = {
-        network = {
-          cni = {
-            name = "none"
-          }
-        }
-        proxy = {
-          disabled = true
-        }
-        allowSchedulingOnControlPlanes = true
       }
     })
-  ]
-}
-
-resource "talos_machine_configuration_apply" "control_machine_config_apply" {
-  for_each                    = var.k8s_nodes
-  depends_on                  = [proxmox_virtual_environment_vm.k8s_nodes]
-  client_configuration        = talos_machine_secrets.machine_secrets.client_configuration
-  machine_configuration_input = data.talos_machine_configuration.control_machine_config.machine_configuration
-  node                        = each.value.ip
+  ] : []
 }
 
 resource "talos_machine_bootstrap" "bootstrap" {
-  depends_on           = [talos_machine_configuration_apply.control_machine_config_apply]
+  depends_on           = [talos_machine_configuration_apply.machine_config_apply]
   client_configuration = talos_machine_secrets.machine_secrets.client_configuration
   node                 = local.primary_control_node_ip
   endpoint             = local.primary_control_node_ip
