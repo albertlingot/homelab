@@ -1,40 +1,26 @@
 global:
   domain: argocd.lan
-# 1. Config Management Plugin (CMP v2) Definition
-extraObjects:
-  - apiVersion: v1
-    kind: ConfigMap
-    metadata:
-      name: cmp-ksops-config
-      namespace: argocd
-    data:
-      plugin.yaml: |
-        apiVersion: argoproj.io/v1alpha1
-        kind: ConfigManagementPlugin
-        metadata:
-          name: ksops
-        spec:
-          generate:
-            command: ["ksops"]
-            args: ["--generate", "."]
-          discover:
-            find:
-              glob: "*.sops.yaml"
+# Enable Kustomize Alpha Plugins via Argo CD ConfigMap, required for ksops
+configs:
+  cm:
+    kustomize.buildOptions: "--enable-alpha-plugins --enable-exec"
 repoServer:
-  # 2. Key Volume Definitions (Pod Level)
+  # Use init containers to configure custom tooling
+  # https://argoproj.github.io/argo-cd/operator-manual/custom_tools/
   volumes:
+    - name: custom-tools
+      emptyDir: {}
     - name: sops-age
       secret:
         secretName: sops-age
         defaultMode: 0400 # Read-only by owner only
-    - name: cmp-ksops-config
-      configMap:
-        name: cmp-ksops-config
-  # 3. Hardened KSOPS Plugin Sidecar Container
-  extraContainers:
-    - name: ksops-plugin
-      image: viaductai/ksops:v4.3.2
-      command: [/var/run/argocd/argocd-cmp-server]
+  initContainers:
+    - name: install-ksops
+      image: viaductoss/ksops:v4.5.1
+      command: ["/usr/local/bin/ksops", "install", "--with-kustomize", "/custom-tools"]
+      volumeMounts:
+        - mountPath: /custom-tools
+          name: custom-tools
       securityContext:
         seccompProfile:
           type: RuntimeDefault
@@ -50,14 +36,13 @@ repoServer:
       env:
         - name: SOPS_AGE_KEY_FILE
           value: /helm-secrets/private-keys/age/keys.txt
-      volumeMounts:
-        - mountPath: /var/run/argocd
-          name: var-files
-        - mountPath: /tmp
-          name: tmp
-        - name: sops-age
-          mountPath: /helm-secrets/private-keys/age/
-          readOnly: true
-        - name: cmp-ksops-config
-          mountPath: /home/argocd/cmp-server/config/plugin.yaml
-          subPath: plugin.yaml
+  volumeMounts:
+    - mountPath: /usr/local/bin/kustomize
+      name: custom-tools
+      subPath: kustomize
+    - mountPath: /usr/local/bin/ksops
+      name: custom-tools
+      subPath: ksops
+    - mountPath: /helm-secrets/private-keys/age/
+      name: sops-age
+      readOnly: true

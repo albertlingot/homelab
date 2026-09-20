@@ -15,6 +15,14 @@ variable "k8s_nodes" {
     is_controlplane = bool
     encryption      = bool
   }))
+  validation {
+    condition = length([
+      for node in var.k8s_nodes : node
+      if node.is_controlplane
+    ]) >= 1
+
+    error_message = "At least one node must be configured as a control plane."
+  }
 }
 
 variable "proxmox_ssh_port" {
@@ -26,13 +34,11 @@ variable "proxmox_ssh_port" {
 variable "proxmox_ssh_user" {
   description = "Proxmox SSH User"
   type        = string
-  default     = "root"
 }
 
 variable "proxmox_ssh_address" {
   description = "Proxmox SSH address"
   type        = string
-  default     = "192.168.30.50"
 }
 
 variable "proxmox_api_token" {
@@ -44,19 +50,16 @@ variable "proxmox_api_token" {
 variable "proxmox_api_url" {
   description = "Proxmox API URL"
   type        = string
-  default     = "https://192.168.30.50:8006/api2/json"
 }
 
 variable "proxmox_node" {
   description = "Proxmox node name (e.g., pve)"
   type        = string
-  default     = "pve1"
 }
 
 variable "talos_version" {
   description = "Talos version"
   type        = string
-  default     = "1.13.9"
 }
 
 variable "talos_image_factory_id" {
@@ -83,17 +86,17 @@ variable "network_bridge" {
   default     = "vmbr0"
 }
 
-variable "keyboard" {
-  description = "Keyboard Layout"
-  type        = string
-  default     = "en-us"
+variable "network_gateway" {
+  type = string
 }
 
+variable "network_nameservers" {
+  type = list(string)
+}
 
 variable "kubernetes_version" {
   description = "Kubernetes version"
   type        = string
-  default     = "1.37.0"
 }
 
 variable "cluster_name" {
@@ -105,5 +108,4 @@ variable "cluster_name" {
 variable "cluster_vip" {
   description = "Cluster VIP"
   type        = string
-  default     = "192.168.30.51"
 }

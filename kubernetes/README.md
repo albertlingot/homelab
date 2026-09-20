@@ -13,18 +13,17 @@ helm repo add cilium https://helm.cilium.io/
 helm repo update
 
 # 3. Install Cilium for Talos Linux
-helm install cilium cilium/cilium \
+helm upgrade --install cilium cilium/cilium \
   --namespace kube-system \
   --version 1.19.2 \
-    --namespace kube-system \
-    --set ipam.mode=kubernetes \
-    --set kubeProxyReplacement=true \
-    --set securityContext.capabilities.ciliumAgent="{CHOWN,KILL,NET_ADMIN,NET_RAW,IPC_LOCK,SYS_ADMIN,SYS_RESOURCE,DAC_OVERRIDE,FOWNER,SETGID,SETUID}" \
-    --set securityContext.capabilities.cleanCiliumState="{NET_ADMIN,SYS_ADMIN,SYS_RESOURCE}" \
-    --set cgroup.autoMount.enabled=false \
-    --set cgroup.hostRoot=/sys/fs/cgroup \
-    --set k8sServiceHost=localhost \
-    --set k8sServicePort=7445```
+  -f apps/infrastructure/cilium/values.yaml
+```
+
+### Configure LoadBalancer and L2 announcements
+Cilium may allocate addresses from this range, and for the addresses actually allocated to Services, Cilium will announce them on the LAN so traffic reaches the cluster.
+```bash
+kubectl apply -f apps/infrastructure/cilium/lb-ipam-12-policy.yaml
+```
 
 ## Secret Management (SOPS+Age)
 
@@ -40,6 +39,7 @@ Reference secrets from git but store values elsewhere using an operator. Externa
 mkdir -p ~/.age
 age-keygen -o ~/.age/key.txt
 chmod 600 ~/.age/key.txt
+export SOPS_AGE_KEY_FILE="$HOME/.age/key.txt"
 ```
 
 ### SOPS

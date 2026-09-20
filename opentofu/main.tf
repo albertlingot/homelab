@@ -15,7 +15,6 @@ resource "proxmox_virtual_environment_vm" "k8s_nodes" {
   name            = each.key
   vm_id           = each.value.id
   node_name       = var.proxmox_node
-  description     = "Nodes VM created by OpenTofy on ${timestamp()}"
   tags            = ["opentofu", "talos"]
   stop_on_destroy = true
   on_boot         = true
@@ -76,7 +75,7 @@ resource "proxmox_virtual_environment_vm" "k8s_nodes" {
     ip_config {
       ipv4 {
         address = "${each.value.ip}/24"
-        gateway = "192.168.30.1"
+        gateway = var.network_gateway
       }
     }
   }
@@ -90,7 +89,7 @@ locals {
   node_ips                = [for node in var.k8s_nodes : node.ip]
   controlplane_ips        = [for node in var.k8s_nodes : node.ip if node.is_controlplane]
   install_image           = "factory.talos.dev/installer/${var.talos_image_factory_id}:v${var.talos_version}"
-  primary_control_node_ip = local.node_ips[0]
+  primary_control_node_ip = local.controlplane_ips[0]
   cluster_endpoint        = "https://${var.cluster_vip}:6443"
 }
 
@@ -118,7 +117,7 @@ data "talos_machine_configuration" "control_machine_config" {
           image = local.install_image
         }
         network = {
-          nameservers = ["192.168.30.1", "1.1.1.1"]
+          nameservers = var.network_nameservers
           interfaces = [{
             interface = "eth0"
             vip       = { ip = var.cluster_vip }
@@ -150,14 +149,14 @@ data "talos_machine_configuration" "worker_machine_config" {
     yamlencode({
       machine = {
         nodeLabels = {
-          "node-role.kubernetes.io/worker" = ""
+          "node-role.kubernetes.io/worker" = "worker"
         }
         install = {
           disk  = "/dev/sda"
           image = local.install_image
         }
         network = {
-          nameservers = ["192.168.30.1", "1.1.1.1"]
+          nameservers = var.network_nameservers
         }
       }
       cluster = {

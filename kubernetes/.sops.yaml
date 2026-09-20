@@ -1,5 +1,4 @@
 creation_rules:
   - path_regex: .*secrets/.*\.yaml$
     age: age1r4u0ldwmkzv399vu5r7sx28ekqt34eyt7s7mcpskhruvf0yjqchsud4wxl
-    encrypted_regex: >-
-      '^(data|stringData|password|secret|key|token|credential|connectionString)$'
+    encrypted_regex: '^(data|stringData|password|secret|key|token|credential|connectionString)$'
