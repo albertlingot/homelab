@@ -2,29 +2,38 @@ global:
   domain: argocd.lan
 # Enable Kustomize Alpha Plugins via Argo CD ConfigMap, required for ksops
 configs:
-  cm:
-    kustomize.buildOptions: "--enable-alpha-plugins --enable-exec"
+  cmp:
+    create: true
+    plugins:
+      sops:
+        command:
+          - sh
+          - -c
+        args:
+          - |
+            set -eu
+            for file in *.sops.yaml; do
+              [ -f "$file" ] || continue
+
+              sops --decrypt "$file"
+              printf '\n---\n'
+            done
 repoServer:
-  # Use init containers to configure custom tooling
-  # https://argoproj.github.io/argo-cd/operator-manual/custom_tools/
   volumes:
-    - name: custom-tools
-      emptyDir: {}
+    - name: sops-plugin
+      configMap:
+        name: argocd-cmp-cm
     - name: sops-age
       secret:
         secretName: sops-age
-        defaultMode: 0400 # Read-only by owner only
-  initContainers:
-    - name: install-ksops
-      image: viaductoss/ksops:v4.5.1
+        defaultMode: 0444
+    - name: cmp-tmp
+      emptyDir: {}
+  extraContainers:
+    - name: sops
+      image: quay.io/getsops/sops:v3.13.3-alpine
       command:
-        - /usr/local/bin/ksops
-        - install
-        - --with-kustomize
-        - /custom-tools
-      volumeMounts:
-        - mountPath: /custom-tools
-          name: custom-tools
+        - /var/run/argocd/argocd-cmp-server
       securityContext:
         seccompProfile:
           type: RuntimeDefault
@@ -37,16 +46,19 @@ repoServer:
         capabilities:
           drop:
             - ALL
-  env:
-    - name: SOPS_AGE_KEY_FILE
-      value: /helm-secrets/private-keys/age/age.agekey
-  volumeMounts:
-    - mountPath: /usr/local/bin/kustomize
-      name: custom-tools
-      subPath: kustomize
-    - mountPath: /usr/local/bin/ksops
-      name: custom-tools
-      subPath: ksops
-    - mountPath: /helm-secrets/private-keys/age/
-      name: sops-age
-      readOnly: true
+      env:
+        - name: SOPS_AGE_KEY_FILE
+          value: /sops-age/age.agekey
+      volumeMounts:
+        - mountPath: /var/run/argocd
+          name: var-files
+        - mountPath: /home/argocd/cmp-server/plugins
+          name: plugins
+        - mountPath: /tmp
+          name: cmp-tmp
+        - mountPath: /home/argocd/cmp-server/config/plugin.yaml
+          name: sops-plugin
+          subPath: sops.yaml
+        - mountPath: /sops-age
+          name: sops-age
+          readOnly: true
