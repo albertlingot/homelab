@@ -75,9 +75,8 @@ Install Cilium :
 helm upgrade --install cilium cilium/cilium \
   --namespace kube-system \
   --version 1.19.2 \
-  -f bootstrap/cilium/values.yaml
+  -f bootstrap/cilium/cilium-values.yaml
 ```
-
 Wait for Cilium to become availanle:
 
 ```bash
@@ -89,6 +88,13 @@ Then verify that all Kubernetes nodes become Ready :
 ```bash
 kubectl get nodes
 ```
+
+Add labels roles to worker nodes : 
+```bash
+kubectl label nodes k8s-worker-1 k8s-worker-2 \
+  node-role.kubernetes.io/worker=
+```
+
 
 Expected state : 
 
