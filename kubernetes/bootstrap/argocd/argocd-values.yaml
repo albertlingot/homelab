@@ -6,18 +6,18 @@ configs:
     create: true
     plugins:
       sops:
-        command:
-          - sh
-          - -c
-        args:
-          - |
-            set -eu
-            for file in *.sops.yaml; do
-              [ -f "$file" ] || continue
-
-              sops --decrypt "$file"
-              printf '\n---\n'
-            done
+        generate:
+          command:
+            - sh
+            - -c
+          args:
+            - |
+              set -eu
+              for file in *.sops.yaml; do
+                [ -f "$file" ] || continue
+                sops --decrypt "$file"
+                printf '\n---\n'
+              done
 repoServer:
   volumes:
     - name: sops-plugin
