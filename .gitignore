@@ -35,3 +35,5 @@ keys.txt
 
 # Allow encrypted ones
 !secrets.encrypted.yaml
+!*.sops.yaml
+!secrets-app.yaml
