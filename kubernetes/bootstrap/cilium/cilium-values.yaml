@@ -5,8 +5,10 @@ cgroup:
 ipam:
   mode: kubernetes
 k8sServiceHost: localhost
-k8sServicePort: 7445```
+k8sServicePort: 7445
 kubeProxyReplacement: true
+gatewayAPI:
+  enabled: true
 l2announcements:
   enabled: true
 securityContext:

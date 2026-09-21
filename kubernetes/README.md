@@ -16,7 +16,7 @@ helm repo update
 helm upgrade --install cilium cilium/cilium \
   --namespace kube-system \
   --version 1.19.2 \
-  -f apps/infrastructure/cilium/values.yaml
+  -f bootstrap/cilium/values.yaml
 ```
 
 ### Configure LoadBalancer and L2 announcements

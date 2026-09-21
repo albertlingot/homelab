@@ -17,7 +17,11 @@ repoServer:
   initContainers:
     - name: install-ksops
       image: viaductoss/ksops:v4.5.1
-      command: ["/usr/local/bin/ksops", "install", "--with-kustomize", "/custom-tools"]
+      command:
+        - /usr/local/bin/ksops
+        - install
+        - --with-kustomize
+        - /custom-tools
       volumeMounts:
         - mountPath: /custom-tools
           name: custom-tools
@@ -33,9 +37,9 @@ repoServer:
         capabilities:
           drop:
             - ALL
-      env:
-        - name: SOPS_AGE_KEY_FILE
-          value: /helm-secrets/private-keys/age/keys.txt
+  env:
+    - name: SOPS_AGE_KEY_FILE
+      value: /helm-secrets/private-keys/age/age.agekey
   volumeMounts:
     - mountPath: /usr/local/bin/kustomize
       name: custom-tools
