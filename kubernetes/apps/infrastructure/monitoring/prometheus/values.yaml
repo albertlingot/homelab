@@ -1,3 +1,11 @@
+alertmanager:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+kube-state-metrics:
+  enabled: true
+prometheus-node-exporter:
+  enabled: true
 server:
   retention: "7d"
   persistentVolume:

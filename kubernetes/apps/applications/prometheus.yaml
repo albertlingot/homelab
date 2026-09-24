@@ -5,21 +5,17 @@ metadata:
   namespace: argocd
 spec:
   project: default
-  source:
-    chart: prometheus
-    repoURL: https://prometheus-community.github.io/helm-charts
-    targetRevision: 29.31.1
-    helm:
-      releaseName: prometheus
-      values: |
-        alertmanager:
-          enabled: false
-        prometheus-pushgateway:
-          enabled: false
-        kube-state-metrics:
-          enabled: true
-        prometheus-node-exporter:
-          enabled: true
+  sources:
+    - chart: prometheus
+      repoURL: https://prometheus-community.github.io/helm-charts
+      targetRevision: 29.31.1
+      helm:
+        releaseName: prometheus
+        valueFiles:
+          - $values/kubernetes/apps/infrastructure/monitoring/prometheus/values.yaml
+    - repoURL: https://github.com/albertlingot/homelab.git
+      targetRevision: main
+      ref: values
   destination:
     server: "https://kubernetes.default.svc"
     namespace: monitoring
