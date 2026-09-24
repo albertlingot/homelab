@@ -5,7 +5,7 @@ prometheus-pushgateway:
 kube-state-metrics:
   enabled: true
 prometheus-node-exporter:
-  enabled: true
+  enabled: false
 server:
   retention: "7d"
   persistentVolume:
