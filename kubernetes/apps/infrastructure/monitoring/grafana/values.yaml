@@ -1,0 +1,22 @@
+persistence:
+  enabled: false
+service:
+  type: ClusterIP
+grafana.ini:
+  auth.anonymous:
+    enabled: false
+  users:
+    allow_sign_up: false
+admin:
+  existingSecret: grafana-admin
+  userKey: admin-user
+  passwordKey: admin-password
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        url: http://prometheus-server.monitoring.svc.cluster.local
+        access: proxy
+        isDefault: true
