@@ -6,6 +6,7 @@ variable "k8s_nodes" {
     sockets         = number
     cpu_type        = string
     memory          = number
+    memory_floating = number
     ip              = string
     order           = number
     delay           = number

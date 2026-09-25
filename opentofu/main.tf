@@ -41,6 +41,7 @@ resource "proxmox_virtual_environment_vm" "k8s_nodes" {
 
   memory {
     dedicated = each.value.memory
+    floating  = each.value.memory_floating
   }
 
   network_device {
