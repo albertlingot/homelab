@@ -1,0 +1,10 @@
+defaultSettings:
+  defaultDataPath: /var/mnt/longhorn
+  createDefaultDiskLabeledNodes: true
+  v1DataEngine: true
+  v2DataEngine: false
+persistence:
+  defaultClassReplicaCount: 2
+  dataEngine: v1
+preUpgradeChecker:
+  jobEnabled: false
