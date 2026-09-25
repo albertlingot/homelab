@@ -150,6 +150,7 @@ data "talos_machine_configuration" "worker_machine_config" {
       machine = {
         nodeLabels = {
           "node-role.kubernetes.io/worker" = "worker"
+          "node.longhorn.io/create-default-disk" : "true"
         }
         install = {
           disk  = "/dev/sda"
@@ -164,6 +165,20 @@ data "talos_machine_configuration" "worker_machine_config" {
           cni = { name = "none" }
         }
         proxy = { disabled = true }
+      }
+    }),
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "UserVolumeConfig"
+      name       = "longhorn"
+
+      provisioning = {
+        diskSelector = {
+          match = "disk.transport == 'virtio' && disk.size > 300u * GB && !system_disk"
+        }
+
+        minSize = "300GB"
+        grow    = true
       }
     })
   ]
