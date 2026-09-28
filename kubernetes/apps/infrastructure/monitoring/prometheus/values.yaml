@@ -9,7 +9,11 @@ prometheus-node-exporter:
 server:
   retention: "7d"
   persistentVolume:
-    enabled: false
+    enabled: true
+    storageClass: longhorn
+    size: 8Gi
+    accessModes:
+      - ReadWriteOnce
   resources:
     requests:
       cpu: 200m
