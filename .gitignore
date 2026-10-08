@@ -37,3 +37,7 @@ keys.txt
 !secrets.encrypted.yaml
 !*.sops.yaml
 !secrets-app.yaml
+
+#Opencode
+opencode.json
+
