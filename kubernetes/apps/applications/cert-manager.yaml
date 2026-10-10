@@ -14,6 +14,9 @@ spec:
         valuesObject:
           crds:
             enabled: true
+          extraArgs:
+            - --dns01-recursive-nameservers=192.168.200.1:53
+            - --dns01-recursive-nameservers-only
     - repoURL: https://github.com/albertlingot/homelab.git
       targetRevision: main
       path: kubernetes/apps/infrastructure/security/cert-manager
