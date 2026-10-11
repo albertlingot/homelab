@@ -12,6 +12,19 @@ grafana.ini:
     root_url: https://grafana.albertlingot.eu
     cert_file: /etc/grafana/tls/tls.crt
     cert_key: /etc/grafana/tls/tls.key
+  readinessProbe:
+    httpGet:
+      path: /api/health
+      port: grafana
+      scheme: HTTPS
+  livenessProbe:
+    httpGet:
+      path: /api/health
+      port: grafana
+      scheme: HTTPS
+    initialDelaySeconds: 60
+    timeoutSeconds: 30
+    failureThreshold: 10
   auth.anonymous:
     enabled: false
   users:
