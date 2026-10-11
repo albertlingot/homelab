@@ -4,3 +4,4 @@ resources:
   - dashboards
   - httproute.yaml
   - certificate.yaml
+  - backendtlspolicy.yaml
