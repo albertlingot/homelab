@@ -2,6 +2,8 @@ apiVersion: "cilium.io/v2"
 kind: CiliumLoadBalancerIPPool
 metadata:
   name: first-pool
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   blocks:
     - start: 192.168.30.100

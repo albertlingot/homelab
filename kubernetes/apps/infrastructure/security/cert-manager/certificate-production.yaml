@@ -3,6 +3,8 @@ kind: Certificate
 metadata:
   name: lan-gateway-production
   namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   secretName: lan-gateway-tls
   dnsNames:

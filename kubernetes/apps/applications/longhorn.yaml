@@ -3,6 +3,8 @@ kind: Application
 metadata:
   name: longhorn
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
 spec:
   project: platform
   sources:
@@ -20,12 +22,6 @@ spec:
     server: "https://kubernetes.default.svc"
     namespace: longhorn-system
   syncPolicy:
-    managedNamespaceMetadata:
-      labels:
-        pod-security.kubernetes.io/enforce: privileged
-        pod-security.kubernetes.io/enforce-version: v1.36
     automated:
       prune: true
       selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
