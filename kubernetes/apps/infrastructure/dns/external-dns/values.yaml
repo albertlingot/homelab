@@ -40,3 +40,8 @@ provider:
         value: albertlingot.eu
       - name: SERVER_HOST
         value: "127.0.0.1"
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
