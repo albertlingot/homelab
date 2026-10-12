@@ -1,7 +1,11 @@
 global:
-  domain: argocd.lan
+  domain: argocd.albertlingot.eu
 # Enable Kustomize Alpha Plugins via Argo CD ConfigMap, required for ksops
 configs:
+  cm:
+    url: https://argocd.albertlingot.eu
+  params:
+    server.insecure: true
   cmp:
     create: true
     plugins:
