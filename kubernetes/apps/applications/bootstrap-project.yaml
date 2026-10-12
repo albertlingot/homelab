@@ -25,6 +25,9 @@ spec:
     - group: ""
       kind: Namespace
       name: cert-manager
+    - group: ""
+      kind: Namespace
+      name: external-dns
   namespaceResourceBlacklist:
     - group: "*"
       kind: "*"

@@ -5,6 +5,7 @@ metadata:
   namespace: kube-system
   annotations:
     argocd.argoproj.io/sync-wave: "1"
+    external-dns.kubernetes.io/target: "192.168.30.100"
 spec:
   gatewayClassName: cilium
   addresses:
