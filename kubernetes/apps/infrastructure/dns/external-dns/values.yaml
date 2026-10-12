@@ -34,4 +34,6 @@ provider:
             name: adguard-external-dns
             key: password
       - name: DRY_RUN
-        value: "true"
+        value: "false"
+      - name: DOMAIN_FILTER
+        value: albertlingot.eu
