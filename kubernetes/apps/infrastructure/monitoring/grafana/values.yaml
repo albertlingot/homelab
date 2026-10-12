@@ -2,30 +2,12 @@ persistence:
   enabled: false
 service:
   type: ClusterIP
-  port: 443
-  targetPort: 3000
-  portName: https
-readinessProbe:
-  httpGet:
-    path: /api/health
-    port: grafana
-    scheme: HTTPS
-livenessProbe:
-  httpGet:
-    path: /api/health
-    port: grafana
-    scheme: HTTPS
-  initialDelaySeconds: 60
-  timeoutSeconds: 30
-  failureThreshold: 10
 grafana.ini:
   server:
-    protocol: https
+    protocol: http
     http_port: 3000
     domain: grafana.albertlingot.eu
     root_url: https://grafana.albertlingot.eu
-    cert_file: /etc/grafana/tls/tls.crt
-    cert_key: /etc/grafana/tls/tls.key
   auth.anonymous:
     enabled: false
   users:
@@ -58,8 +40,3 @@ dashboardProviders:
           path: /var/lib/grafana/dashboards/default
 dashboardsConfigMaps:
   default: grafana-dashboards
-extraSecretMounts:
-  - name: grafana-backend-tls
-    secretName: grafana-backend-tls
-    mountPath: /etc/grafana/tls
-    readOnly: true
