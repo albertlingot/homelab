@@ -18,6 +18,7 @@ spec:
     - repoURL: https://github.com/albertlingot/homelab.git
       targetRevision: main
       ref: values
+      path: kubernetes/apps/workloads/bentopdf
   destination:
     server: https://kubernetes.default.svc
     namespace: apps-pdfs
