@@ -1,0 +1,10 @@
+replicaCount: 1
+service:
+  type: ClusterIP
+  port: 80
+ingress:
+  enabled: false
+gateway:
+  enabled: false
+httpRoute:
+  enabled: false

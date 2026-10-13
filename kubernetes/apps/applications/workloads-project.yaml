@@ -9,6 +9,7 @@ spec:
   description: Homelab application workloads
   sourceRepos:
     - https://github.com/albertlingot/homelab.git
+    - https://github.com/alam00000/bentopdf.git
   destinations:
     - namespace: apps-*
       server: https://kubernetes.default.svc

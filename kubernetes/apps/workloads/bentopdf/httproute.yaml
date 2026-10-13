@@ -1,0 +1,38 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bentopdf
+  namespace: apps-pdfs
+  labels:
+    external-dns: enabled
+spec:
+  parentRefs:
+    - name: lan-gateway
+      namespace: kube-system
+      sectionName: https
+  hostnames:
+    - pdfs.albertlingot.eu
+  rules:
+    - backendRefs:
+        - name: bentopdf
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bentopdf-http-redirect
+  namespace: apps-pdfs
+spec:
+  parentRefs:
+    - name: lan-gateway
+      namespace: kube-system
+      sectionName: http
+  hostnames:
+    - pdfs.albertlingot.eu
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            port: 443
+            statusCode: 301
