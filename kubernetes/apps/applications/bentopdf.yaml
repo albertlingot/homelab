@@ -9,7 +9,7 @@ spec:
   project: workloads
   sources:
     - repoURL: https://github.com/alam00000/bentopdf.git
-      targetRevision: main
+      targetRevision: v2.8.8
       path: chart
       helm:
         releaseName: bentopdf
