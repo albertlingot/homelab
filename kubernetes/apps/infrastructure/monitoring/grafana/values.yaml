@@ -2,6 +2,22 @@ persistence:
   enabled: false
 service:
   type: ClusterIP
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 472
+  runAsGroup: 472
+  fsGroup: 472
+  seccompProfile:
+    type: RuntimeDefault
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+initChownData:
+  enabled: false
+automountServiceAccountToken: false
 grafana.ini:
   server:
     protocol: http
