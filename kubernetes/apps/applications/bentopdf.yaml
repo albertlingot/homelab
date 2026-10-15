@@ -26,5 +26,8 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        infrastructure-gateway-access: "false"
     syncOptions:
       - CreateNamespace=true

@@ -4,3 +4,5 @@ metadata:
   name: monitoring
   annotations:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    infrastructure-gateway-access: "true"
