@@ -7,7 +7,6 @@ registry: txt
 txtOwnerId: homelab-external-dns
 labelFilter: external-dns=enabled
 extraArgs:
-  gateway-name: lan-gateway
   gateway-namespace: kube-system
   webhook-provider-url: http://127.0.0.1:8888
 provider:
