@@ -1,60 +1,57 @@
-# Kubernetes Homelab
+# Kubernetes infrastructure
 
-GitOps-managed Kubernetes homelab running on Talos Linux, provisioned with OpenTofu, using Cilium for networking and Argo CD for continuous deployment.
+This directory contains the GitOps-managed Kubernetes configuration for my homelab. The cluster runs Talos Linux VMs on Proxmox, it is provisioned with OpenTofu, uses Cilium for networking and Gateway API and it uses Argo CD to reconcile applications from this repository.
 
-## Architecture
+## Cluster overview
 
-The cluster currently consists of:
+- One control-plane node and two worker nodes.
+- Talos Linux; Kubernetes version is configured in `../opentofu/variables.tf`.
+- Cilium provides the CNI, kube-proxy replacement, LoadBalancer IPAM, L2 announcements, and Gateway API implementation.
+- Argo CD manages the resources under `apps/` after bootstrap.
+- SOPS with Age encrypts Kubernetes secrets committed to `secrets/`.
+- Longhorn provides persistent volumes; Prometheus uses an 8 GiB Longhorn volume.
 
-- 1 Kubernetes control-plane node
-- 2 Kubernetes worker nodes
-- Talos Linux as the operating system
-- Cilium as the CNI
-- Cilium LB IPAM and L2 Announcements for LAN-accessible LoadBalancer services
-- Cilium Gateway API support
-- Argo CD for GitOps
-- SOPS + Age for encrypted secrets
+The current Gateway API address is `192.168.30.100`. It is allocated from the Cilium LoadBalancer pool declared in `apps/infrastructure/cilium/lb-ip-pool.yaml` and announced on the LAN by Cilium L2 announcements.
 
-The general deployment flow is:
+The second Gateway API address is `192.168.30.101`. It is used to share applications to my wifi network without sharing my infrastructure applications.
 
-```mermaid
----
-title General Deployment
----
-flowchart TD
-    A["Opentofu"] --> B["Talos Kubernetes Cluster"]
-    B --> C["Boostrap Cilium"]
-    C --> D["Kubernetes Nodes become 'Ready'"]
-    D --> E["`Bootstrap Argo CD:
-    - Inject Age private key
-    - Inject Git repository credentials
-    - Install SOPS Config Management Plugins`"]
-    E --> F["Apply Root Application"]
-    F --> G["`Argo CD takes over:
-    - Cilium Configuration
-    - Encrypted Kubernetes secrets
-    - Workloads`"]
+## Repository layout
+
+```text
+bootstrap/       Cilium and Argo CD installation configuration
+apps/
+  applications/  Argo CD Applications and AppProjects
+  infrastructure/ Infrastrcutrue applications manifests and helm values for Cilium, certificates, DNS, storage, monitoring, namespaces
+  workloads/     User-facing application manifests and Helm values
+secrets/         SOPS-encrypted Kubernetes Secret manifests
+docs/            Architecture and operations guides
 ```
 
-## Bootstrap vs GitOps
+The root Argo CD Application watches `apps/applications/`. Those Application resources then reconcile their own sources. Most changes are made in Git and deployed by Argo CD.
 
-The repository intentionally separates resources required to make GitOps possible from resources that are subsequently managed by Argo CD.
+## Applications
 
-bootstrap/ : Components required before Argo CD can manage the cluster
+| Component | Namespace | Source / configuration | Purpose |
+|---|---|---|---|
+| Cilium | `kube-system` | values in `bootstrap/cilium/cilium-values.yaml`; additional resources in `apps/infrastructure/cilium/` | CNI, service routing, LoadBalancer IPAM, L2 announcements, Gateway API |
+| cert-manager | `cert-manager` | issuer and certificate resources in `apps/infrastructure/security/cert-manager/` | ACME DNS-01 certificate through Cloudflare |
+| ExternalDNS | `external-dns` | AdGuard webhook provider | Creates DNS records from labeled HTTPRoutes attached to `lan-gateway` and `app-gateway` |
+| Longhorn | `longhorn-system` | Persistent storage |
+| Prometheus | `monitoring` | values in `apps/infrastructure/monitoring/prometheus/values.yaml` | Metrics collection and storage; includes kube-state-metrics |
+| Grafana | `monitoring` | values in `apps/infrastructure/monitoring/grafana/values.yaml` | Dashboards and Prometheus visualization |
+| node-exporter | `node-monitoring` | Host-level metrics; runs separately from the monitoring namespace |
+| Draw.io | `apps-drawio` | Manifests in `apps/workloads/drawio/` | Diagram editor |
+| BentoPDF | `apps-pdfs` | values and route in `apps/workloads/bentopdf/` | Browser-based PDF tools |
 
-apps/ : Resources managed continuously by Argo CD
+For detailed networking, monitoring, security, and workload behavior, see [Cilium](docs/Cilium.md), [Monitoring](docs/Monitoring.md), [Security](docs/Security.md), and [Workloads](docs/Workloads.md).
 
-secrets/ : SOPS-encrypted Kubernetes secrets managed through Argo CD
+## Bootstrap
 
-Cilium is initially installed during bootstrap because Kubernetes networking must be functional before Argo CD can run correctly.
+Bootstrap is required only when creating or recovering the cluster. The live cluster is subsequently managed by Argo CD.
 
-Argo CD then manages the additional Cilium configuration.
+### 1. Install Gateway API CRDs
 
-## Bootstrap 
-
-### Install Gateway API CRDs
-
-Cilium Gateway API support requires the Kubernetes Gateway API CRDs to exist before Cilium is installed with Gateway API enabled.
+The Cilium installation enables Gateway API, so install its CRDs before installing Cilium. The manifests below match the version currently documented by this repository:
 
 ```bash
 kubectl apply --server-side -f https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/v1.6.1/config/crd/standard/gateway.networking.k8s.io_gatewayclasses.yaml
@@ -66,57 +63,50 @@ kubectl apply --server-side -f https://raw.githubusercontent.com/kubernetes-sigs
 kubectl apply --server-side -f https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/v1.6.1/config/crd/standard/gateway.networking.k8s.io_tlsroutes.yaml
 ```
 
-### Install Cilium
-
-Add the Cilium Helm repository : 
+### 2. Install Cilium
 
 ```bash
 helm repo add cilium https://helm.cilium.io/
 helm repo update
-```
-
-Install Cilium :
-
-```bash
 helm upgrade --install cilium cilium/cilium \
   --namespace kube-system \
   --version 1.20.2 \
   -f bootstrap/cilium/cilium-values.yaml
 ```
-Wait for Cilium to become availanle:
+
+Wait for Cilium and Kubernetes nodes:
 
 ```bash
 kubectl rollout status daemonset/cilium -n kube-system
-```
-
-Then verify that all Kubernetes nodes become Ready : 
-
-```bash
 kubectl get nodes
 ```
 
-Add labels roles to worker nodes : 
-```bash
-kubectl label nodes k8s-worker-1 k8s-worker-2 \
-  node-role.kubernetes.io/worker=
-```
+### 3. Install Argo CD and apply the root Application
 
-
-Expected state : 
+Create the namespace, configure the Age and Git credentials as described below, then install Argo CD with the repository's bootstrap values:
 
 ```bash
-NAME           STATUS   ROLES           AGE   VERSION
-k8s-cp-1       Ready    control-plane   20h   v1.36.4
-k8s-worker-1   Ready    worker          20h   v1.36.4
-k8s-worker-2   Ready    worker          20h   v1.36.4
+kubectl create namespace argocd
+helm repo add argo https://argoproj.github.io/argo-helm
+helm repo update
+helm upgrade --install argocd argo/argo-cd \
+  --namespace argocd \
+  -f bootstrap/argocd/argocd-values.yaml
 ```
 
-### Secret Management
+After verifying the Argo CD pods are running, apply the root Application:
 
-Secrets stored in Git are encrypted using SOPS with Age. Plaintext credentials must never be committed.
+```bash
+kubectl apply -f bootstrap/argocd/root-application.yaml
+```
 
-#### Age
-Create an Age key pair : 
+The root Application watches `apps/applications/` on the configured Git branch. It creates child Applications that manage infrastructure and workloads.
+
+## Secret management
+
+Secrets committed to Git must be encrypted with SOPS and Age. Keep the Age private key outside the repository. The public recipient and encryption rules are in `.sops.yaml`.
+
+Create an Age key if needed:
 
 ```bash
 mkdir -p ~/.age
@@ -125,121 +115,75 @@ chmod 600 ~/.age/key.txt
 export SOPS_AGE_KEY_FILE="$HOME/.age/key.txt"
 ```
 
-The private Age key remains outside Git. The public Age is specified in .sops.yaml .
-
-#### SOPS Configuration
-
-Example : 
-
-```yaml
-creation_rules:
-  - path_regex: .*secrets/.*\.yaml$
-    age: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p,
-    encrypted_regex: '^(data|stringData|password|secret|key|token|credential|connectionString)$'*
-```
-
-Only encrypted files should be committed under "secrets/". 
-
-### Argo CD
-
-Create the argocd namespace : 
-
-```bash
-kubectl create namespace argocd
-```
-
-#### Inject Age private key
-Argo CD's SOPS Config Management Plugin requires access to the Age private key.
+The Argo CD SOPS Config Management Plugin needs the private key in the `argocd` namespace. Create the bootstrap Secret locally:
 
 ```bash
 kubectl create secret generic sops-age \
-                    --namespace=argocd \
-                    --from-literal=age.agekey="$(cat ~/.age/key.txt)"
+  --namespace=argocd \
+  --from-literal=age.agekey="$(cat ~/.age/key.txt)"
 ```
 
-The private Age key is never stored unencrypted in Git.
+Argo CD also needs read access to the private Git repository. Follow the [repository credentials](#repository-credentials) instructions. Never commit plaintext credentials or the Age private key.
 
-#### Inject Git repository credentials
-Argo CD needs credentials before it can clone the private Git repository.
-First create a Personal Access Tokens on Github in order for Argo CD to read the repository. Read access to code and metadata is enough for argo CD to operate.
+To encrypt a Kubernetes Secret manifest before committing it:
 
-Create a secret for the Git credentials : 
+```bash
+sops --encrypt --in-place path/to/secret.sops.yaml
+```
+
+The SOPS plugin decrypts encrypted manifests during Argo CD rendering; plaintext output is not stored in Git.
+
+### Repository credentials
+
+The Secret needs Argo CD's repository label. Create `secrets/github-repo-secret.sops.yaml` with the following structure, replacing the placeholders locally:
 
 ```yaml
 apiVersion: v1
 kind: Secret
 metadata:
-    name: github-repo-creds
-    namespace: argocd
-    labels:
-        argocd.argoproj.io/secret-type: repository
+  name: github-repo-creds
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
 type: Opaque
 stringData:
-    type: git
-    url: URL_TO_YOUR_REPO
-    username: GIT_USERNAME
-    password: GIT_TOKEN
+  type: git
+  url: URL_TO_YOUR_REPOSITORY
+  username: GIT_USERNAME
+  password: GIT_TOKEN
 ```
-Then you can encrypt it : 
+
+Encrypt it before staging or committing:
 
 ```bash
 sops --encrypt --in-place secrets/github-repo-secret.sops.yaml
 ```
 
-Once done, you can export it to Kubernetes : 
+If the Secret is needed before Argo CD can decrypt repository files, decrypt it locally and apply it during bootstrap:
 
 ```bash
 sops --decrypt secrets/github-repo-secret.sops.yaml | kubectl apply -f -
 ```
 
-#### Install Argo CD
+## Operating GitOps
 
-Add the Argo Helm repository : 
+- Commit and push declarative changes to the branch configured by the relevant Argo CD Application.
+- Check sync and health in Argo CD after reconciliation.
+- Use `argocd app manifests <application>` or `helm template` to inspect generated Kubernetes resources before rollout.
+- Use `kubectl` for inspection and troubleshooting. Avoid applying changes directly to Argo-managed resources unless performing an intentional, temporary diagnostic.
+- For workloads, inspect pod and container security contexts, init containers, writable mounts, and service-account token mounts after deployment. See [Security](docs/Security.md).
 
-```bash
-helm repo add argo https://argoproj.github.io/argo-helm
-helm repo update
-```
+## Documentation
 
-Install Argo CD : 
+- [Cilium networking and Gateway API](docs/Cilium.md)
+- [Monitoring stack](docs/Monitoring.md)
+- [Workload deployments](docs/Workloads.md)
+- [Container and namespace security](docs/Security.md)
 
-```bash
-helm upgrade --install argocd argo/argo-cd --namespace argocd -f bootstrap/argocd/argocd-values.yaml
-```
+## References
 
-Check that all Argo CD pods are running:
-```bash
-kubectl get pods -n argocd
-```
-
-The repo-server should include both the normal Argo container and the SOPS CMP sidecar.
-
-#### GitOps Setup
-Once Argo CD is running, apply the root Application:
-
-```bash
-kubectl apply -f bootstrap/argocd/root-application.yaml
-```
-
-The root Application points to:
-
-```bash
-kubernetes/apps/applications/
-```
-
-and creates the child Argo CD Applications stored there.
-
-## Applications
-
-Detailed documentation for each applications is maintained under docs/.
-
-- [Cilium](docs/Cilium.md)
-- [Monitoring](docs/Monitoring.md)
-
-## Sources
-- [Cilium Documentation](https://docs.cilium.io/en/stable/)
-- [Argo CD Documentation](https://argo-cd.readthedocs.io/en/stable/)
-- [SOPS + Age withoout Secrets Server](https://www.systemshardening.com/articles/cicd/sops-age-gitops-secrets/)
-- [SOPS Documentation](https://getsops.io/docs/)
-- [Age Documentation](https://github.com/FiloSottile/age)
+- [Cilium documentation](https://docs.cilium.io/en/stable/)
+- [Argo CD documentation](https://argo-cd.readthedocs.io/en/stable/)
+- [SOPS documentation](https://getsops.io/docs/)
+- [Age](https://github.com/FiloSottile/age)
 - [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/docs/introduction/)
