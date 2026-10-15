@@ -1,246 +1,124 @@
 # Monitoring
 
-The goal of the monitoring stack is to understand the health and resource usage of the Kubernetes cluster and, later, the applications running on it.
+The monitoring stack collects Kubernetes object state, node metrics, and Prometheus time series, then presents them in Grafana. Its 
+configuration is GitOps-managed by Argo CD.
 
-The stack is intentionally lightweight to preserve CPU and RAM for workloads.
+## Components
 
-Current components:
+| Component | Namespace | Deployment | Purpose |
+|---|---|---|---|
+| Prometheus | `monitoring` | Prometheus community Helm chart `29.31.1` | Scrapes and stores metrics; 7-day retention and an 8 GiB Longhorn volume |
+| kube-state-metrics | `monitoring` | Subchart `8.5.0`, included with Prometheus | Exposes metrics derived from Kubernetes API object state |
+| Grafana | `monitoring` | Grafana community Helm chart `13.2.5` | Dashboards and Prometheus visualization |
+| node-exporter | `node-monitoring` | Prometheus community Helm chart `4.57.0` | Exposes host and operating-system metrics |
 
-- Prometheus
-- kube-state-metrics
-- node-exporter
-- Kubernetes kubelet / cAdvisor metrics
-- Grafana (to be added)
-
-## Architecture
-
-Prometheus is the central metrics collector and time-series database.
-
-It discovers metrics endpoints in Kubernetes, periodically scrapes them, and stores the resulting time series.
+Prometheus also has scrape configurations for Kubernetes API servers, nodes, kubelet/cAdvisor, annotated Services and Pods, and Prometheus 
+itself. Actual target availability is visible in Prometheus under **Status → Targets**.
 
 ```text
-Kubernetes API ────────────────┐
-                              │
-kube-state-metrics ────────────┤
-                              │
-kubelet / cAdvisor ────────────┤
-                              ↓
-node-exporter ───────────→ Prometheus
-                              │
-                              ↓
-                           PromQL
-                              │
-                              ↓
-                         Grafana later
+Kubernetes API ──→ kube-state-metrics ───────┐
+Kubernetes nodes ────────────────────────────┤
+kubelet / cAdvisor ─────────────────────────┤
+node-exporter ───────────────────────────────┤
+                                             ↓
+                                         Prometheus
+                                             ↓ PromQL
+                                          Grafana
 ```
 
-Prometheus normally uses a pull model:
+Prometheus uses a pull model: it periodically requests metrics from scrape targets. kube-state-metrics reports object state (for example, desired and available replicas); node-exporter reports host-level measurements (for example, CPU, memory, filesystems, and network interfaces); kubelet/cAdvisor reports container resource usage. These are complementary metric sources.
 
-```text
-Prometheus
-    │
-    │ GET /metrics
-    ↓
-metrics endpoint
+## GitOps and configuration
+
+The Argo CD Applications are in `apps/applications/`:
+
+- `prometheus.yaml`
+- `grafana.yaml`
+- `node-exporter.yaml`
+
+The Prometheus and Grafana Applications use a Helm chart repository plus values from this Git repository. Their values are stored at:
+
+- `apps/infrastructure/monitoring/prometheus/values.yaml`
+- `apps/infrastructure/monitoring/grafana/values.yaml`
+
+Node Exporter is installed as its own application and namespace rather than enabled as the Prometheus chart's node-exporter subchart.
+
+To render the pinned charts locally from the `kubernetes/` directory:
+
+```bash
+helm template prometheus prometheus \
+  --repo https://prometheus-community.github.io/helm-charts \
+  --version 29.31.1 \
+  --namespace monitoring \
+  -f apps/infrastructure/monitoring/prometheus/values.yaml
 ```
 
-Instead of applications sending metrics to Prometheus, Prometheus periodically requests them.
-
-## Prometheus
-
-
-Prometheus is deployed through Argo CD using the official prometheus-community/prometheus Helm chart.
-
-The Helm chart comes from: https://prometheus-community.github.io/helm-charts
-
-while our custom Helm values are stored in the homelab Git repository.
-
-The Argo CD Application therefore uses two sources:
-
-```text
-Prometheus Helm repository
-        +
-Homelab Git repository
-        ↓
-      Argo CD
-        ↓
-   rendered manifests
-        ↓
- Kubernetes cluster
+```bash
+helm template grafana grafana \
+  --repo https://grafana-community.github.io/helm-charts \
+  --version 13.2.5 \
+  --namespace monitoring \
+  -f apps/infrastructure/monitoring/grafana/values.yaml
 ```
 
-The Git repository is referenced using: "ref: values"
-which allows the Helm source to load: $values/kubernetes/apps/infrastructure/monitoring/prometheus/values.yaml
+These commands render manifests locally; they do not install or update the applications.
 
-### kube-state-metrics
+## Storage and retention
 
-kube-state-metrics reads the Kubernetes API and converts the state of Kubernetes objects into Prometheus metrics.
+Prometheus retains seven days of metrics and stores its time-series database on an 8 GiB PVC using the `longhorn` StorageClass. The volume is mounted at `/data`.
 
-It answers questions such as:
+Grafana persistence is disabled. Its current database and data directory use an `emptyDir`, so data written only to Grafana's local database is ephemeral across Pod replacement. Dashboards are supplied using the `grafana-dashboards` ConfigMap, and the Prometheus datasource and dashboard provider are configured from Helm values.
 
-- Is a node Ready?
-- How many replicas should a Deployment have?
-- How many replicas are actually available?
-- Is a PVC Bound?
-- Is a Pod Pending?
+## Security settings
 
-**Example metrics include:**
+The rendered manifests for Prometheus, kube-state-metrics, and Grafana have been checked. Their security settings are declared in the respective values files:
 
-```text
-kube_node_status_condition
-kube_deployment_status_replicas_available
-kube_pod_status_phase
+- Grafana runs as UID/GID `472`, uses `RuntimeDefault` seccomp, disables privilege escalation, drops all capabilities, and has a read-only root filesystem.
+- Prometheus runs as UID/GID `65534`, uses `RuntimeDefault` seccomp, disables privilege escalation, drops all capabilities, and has a read-only root filesystem. Its `/data` volume remains writable.
+- The Prometheus configuration-reloader container disables privilege escalation, drops all capabilities, and has a read-only root filesystem. It inherits the Pod's non-root identity and seccomp profile.
+- kube-state-metrics runs as UID/GID `65534`, uses `RuntimeDefault` seccomp, disables privilege escalation, drops all capabilities, and has a read-only root filesystem.
+- Grafana's Kubernetes service-account token automount is disabled. Prometheus and kube-state-metrics retain API access because their discovery/collection functions require it.
+
+## Useful checks
+
+Check the monitoring Pods and restart counts:
+
+```bash
+kubectl get pods -n monitoring
+kubectl get pods -n node-monitoring
 ```
 
-It describes Kubernetes state, rather than physical machine resource usage.
+Check Deployments:
 
-### node-exporter
-
-node-exporter exposes operating-system and machine metrics:
-
-- CPU
-- RAM
-- disks
-- filesystems
-- network interfaces
-- kernel statistics
-
-**Examples:**
-
-```text
-node_memory_MemAvailable_bytes
-node_cpu_seconds_total
-node_uname_info
+```bash
+kubectl rollout status deployment/grafana -n monitoring
+kubectl rollout status deployment/prometheus-server -n monitoring
+kubectl rollout status deployment/prometheus-kube-state-metrics -n monitoring
 ```
 
-Node Exporter runs as a DaemonSet.
+Review logs. Prometheus has a config-reloader sidecar, so use `--all-containers`:
 
-Node Exporter requires access to host resources such as:
-
-```text
-/proc
-/sys
-/
-hostNetwork
-hostPID
+```bash
+kubectl logs -n monitoring deployment/grafana -c grafana --since=10m
+kubectl logs -n monitoring deployment/prometheus-server --all-containers=true --prefix=true --since=10m
+kubectl logs -n monitoring deployment/prometheus-kube-state-metrics -c kube-state-metrics --since=10m
 ```
 
-The cluster enforces the Kubernetes baseline Pod Security policy by default, which correctly rejected Node Exporter because these host-level features are forbidden by baseline.
+Useful PromQL queries:
 
-Instead of weakening the entire monitoring namespace, Node Exporter is deployed separately:
-```text
-monitoring
-├── Prometheus
-└── kube-state-metrics
-    → baseline security
-
-node-monitoring
-└── node-exporter
-    → privileged Pod Security exception
-```
-
-This follows the principle of least privilege: only the component that needs host access receives the exception.
-
-### kubelet and cAdvisor
-
-Prometheus also scrapes metrics exposed by the Kubernetes kubelet.
-
-cAdvisor provides container-level resource metrics such as:
-```text
-container_cpu_usage_seconds_total
-container_memory_working_set_bytes
-machine_cpu_cores
-machine_memory_bytes
-```
-
-This gives a different view from Node Exporter:
-
-```text
-node-exporter
-→ host / operating-system metrics
-
-cAdvisor
-→ container resource usage
-
-kube-state-metrics
-→ Kubernetes object state
-```
-
-Together they provide complementary information about the cluster.
-
-### Current Prometheus targets
-
-The Prometheus Targets page currently shows healthy scrape targets for:
-```text
-kubernetes-api-servers
-kubernetes-nodes
-kubernetes-nodes-cadvisor
-kubernetes-pods
-kubernetes-service-endpoints
-prometheus
-```
-
-All discovered targets are currently UP.
-
-Some useful first PromQL queries are:
-
-```text
+```promql
 up
 node_uname_info
 node_memory_MemAvailable_bytes
 machine_cpu_cores
 kube_node_status_allocatable{resource="cpu"}
+kube_pod_info
 ```
 
-### Disabled components
+`up` reports whether a target's most recent scrape succeeded. `kube_pod_info` is a basic check that kube-state-metrics data is reaching Prometheus.
 
-#### Pushgateway
+## Disabled features
 
-Pushgateway is disabled:
-
-```yaml
-prometheus-pushgateway:
-  enabled: false
-```
-
-Prometheus normally pulls metrics directly from long-running targets.
-
-Pushgateway is mainly useful for short-lived batch jobs that may disappear before Prometheus has time to scrape them.
-
-There is currently no workload requiring it, so it is not deployed.
-
-#### Alertmanager
-
-Alertmanager is also currently disabled.
-
-It will later be used to receive alerts from Prometheus and route notifications to systems such as email or messaging services.
-
-It is intentionally postponed until Prometheus metrics and queries are well understood.
-
-### GitOps
-
-Monitoring infrastructure is managed through Argo CD.
-
-Current Applications include:
-
-```text
-root
-├── prometheus
-├── node-exporter
-├── cilium-config
-└── secrets
-```
-
-Changes should be made in Git and reconciled by Argo CD rather than manually applying resources with kubectl.
-
-Next steps
-
-The next monitoring steps are:
-
-1. Deploy Grafana through Argo CD.
-2. Configure Prometheus as the Grafana data source.
-3. Explore and create Kubernetes dashboards.
-4. Decide on persistent storage for Prometheus.
-5. Keep approximately one week of persistent metrics.
-6. Later add useful alerts with Alertmanager.
-7. Eventually expose additional Cilium/Hubble metrics to Prometheus.
+- **Alertmanager** is disabled; there is no alert routing configuration in the current stack.
+- **Pushgateway** is disabled; current jobs do not require a push endpoint.
+- The Prometheus chart's **node-exporter subchart** is disabled because node-exporter is installed separately.
