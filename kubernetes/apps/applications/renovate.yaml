@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: renovate
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: platform
+  sources:
+    - chart: renovate
+      repoURL: ghcr.io/renovatebot/charts
+      targetRevision: "46.366.7"
+      helm:
+        releaseName: renovate
+        valueFiles:
+          - $values/kubernetes/apps/infrastructure/renovate/values.yaml
+    - repoURL: https://github.com/albertlingot/homelab.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: renovate
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

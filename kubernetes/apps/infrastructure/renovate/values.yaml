@@ -1,0 +1,61 @@
+existingSecret: renovate-credentials
+serviceAccount:
+  create: false
+  name: renovate
+extraObjects:
+  - apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: renovate
+      namespace: renovate
+    automountServiceAccountToken: false
+cronjob:
+  schedule: "0 17 * * *"
+  timeZone: "Europe/Paris"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobRestartPolicy: Never
+  activeDeadlineSeconds: 3600
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+renovate:
+  config: |
+    {
+      "platform": "github",
+      "autodiscover": false,
+      "repositories": ["albertlingot/homelab"],
+      "dryRun": "full",
+      "force": {
+        "automerge": false
+      },
+      "onboardingConfig": {
+        "extends": ["config:recommended"],
+        "automerge": false,
+        "argocd": {
+          "managerFilePatterns": [
+            "/^kubernetes/apps/applications/.*\\.yaml$/"
+          ]
+        },
+        "kubernetes": {
+          "managerFilePatterns": [
+            "/^kubernetes/(apps|bootstrap)/.*\\.yaml$/"
+          ]
+        },
+        "helm-values": {
+          "managerFilePatterns": [
+            "/^kubernetes/.*-values\\.ya?ml$/"
+          ]
+        }
+      }
+    }
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
