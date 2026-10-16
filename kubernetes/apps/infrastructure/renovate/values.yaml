@@ -30,7 +30,6 @@ renovate:
       "platform": "github",
       "autodiscover": false,
       "repositories": ["albertlingot/homelab"],
-      "dryRun": "full",
       "force": {
         "automerge": false
       },
