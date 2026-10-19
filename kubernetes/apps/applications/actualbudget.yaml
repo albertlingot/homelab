@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: actual-budget
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: workloads
+  sources:
+    - repoURL: https://github.com/albertlingot/homelab.git
+      targetRevision: main
+      path: kubernetes/apps/workloads/actualBudget
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: apps-budget
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        infrastructure-gateway-access: "false"
+    syncOptions:
+      - CreateNamespace=true
