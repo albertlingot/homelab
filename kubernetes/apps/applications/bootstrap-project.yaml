@@ -28,6 +28,9 @@ spec:
     - group: ""
       kind: Namespace
       name: external-dns
+    - group: ""
+      kind: Namespace
+      name: renovate
   namespaceResourceBlacklist:
     - group: "*"
       kind: "*"
