@@ -1,0 +1,22 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: bentopdf-isolation
+  namespace: apps-pdfs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: bentopdf
+      app.kubernetes.io/instance: bentopdf
+  ingress:
+    - fromEntities:
+        # The ingress entity represents the Cilium Envoy instance that handles ingress L7 traffic.
+        # https://docs.cilium.io/en/stable/security/policy/layer3/#entities-based
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egressDeny:
+    - toEntities:
+        - all
