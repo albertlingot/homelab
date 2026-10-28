@@ -16,6 +16,7 @@ spec:
     - https://helm.cilium.io
     - https://kubernetes-sigs.github.io/external-dns
     - ghcr.io/renovatebot/charts
+    - https://cloudnative-pg.github.io/charts
   destinations:
     - namespace: kube-system
       server: https://kubernetes.default.svc
@@ -34,6 +35,8 @@ spec:
     - namespace: external-dns
       server: https://kubernetes.default.svc
     - namespace: renovate
+      server: https://kubernetes.default.svc
+    - namespace: cloudnative-pg
       server: https://kubernetes.default.svc
   clusterResourceWhitelist:
     - group: '*'
