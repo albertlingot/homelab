@@ -1,0 +1,39 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: recipes-isolation
+  namespace: apps-recipes
+spec:
+  endpointSelector:
+    matchLabels:
+      app: tandoor-recipes
+  ingress:
+    - fromEntities:
+        # The ingress entity represents the Cilium Envoy instance that handles ingress L7 traffic.
+        # https://docs.cilium.io/en/stable/security/policy/layer3/#entities-based
+        - ingress
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+  egress:
+    # Resolve names through cluster DNS.
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": kube-system
+            "k8s:k8s-app": kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Connect to this application's PostgreSQL instance.
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": apps-recipes
+            "k8s:cnpg.io/cluster": recipes-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP

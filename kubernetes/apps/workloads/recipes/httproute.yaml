@@ -1,0 +1,38 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: recipes
+  namespace: apps-recipes
+  labels:
+    external-dns: enabled
+spec:
+  parentRefs:
+    - name: workloads-gateway
+      namespace: kube-system
+      sectionName: https
+  hostnames:
+    - recipes.albertlingot.eu
+  rules:
+    - backendRefs:
+        - name: recipes-svc
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: recipes-http-redirect
+  namespace: apps-recipes
+spec:
+  parentRefs:
+    - name: workloads-gateway
+      namespace: kube-system
+      sectionName: http
+  hostnames:
+    - recipes.albertlingot.eu
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            port: 443
+            statusCode: 301

@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: tandoor-recipes
+  name: tandoor-recipes
+  namespace: apps-recipes
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tandoor-recipes
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: tandoor-recipes
+    spec:
+      restartPolicy: Always
+      automountServiceAccountToken: false
+      containers:
+        - image: vabene1111/recipes:2.7.2
+          name: recipes
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          env:
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: recipes
+                  key: secret-key
+            - name: DB_ENGINE
+              value: django.db.backends.postgresql
+            - name: POSTGRES_HOST
+              value: recipes-db-rw
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: recipes-db-credentials
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: recipes-db-credentials
+                  key: password
+            - name: POSTGRES_DB
+              value: recipes
+            - name: ALLOWED_HOSTS
+              value: recipes.albertlingot.eu
+            - name: TZ
+              value: Europe/Paris
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - mountPath: /opt/recipes/mediafiles
+              name: media
+              subPath: files
+            - mountPath: /opt/recipes/staticfiles
+              name: static
+              subPath: files
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: recipes-data
+        - name: static
+          emptyDir: {}
