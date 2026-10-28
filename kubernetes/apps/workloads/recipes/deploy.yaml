@@ -6,7 +6,7 @@ metadata:
   name: tandoor-recipes
   namespace: apps-recipes
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: tandoor-recipes
