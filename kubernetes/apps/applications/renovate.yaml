@@ -10,7 +10,7 @@ spec:
   sources:
     - chart: renovate
       repoURL: ghcr.io/renovatebot/charts
-      targetRevision: "46.366.7"
+      targetRevision: "46.449.9"
       helm:
         releaseName: renovate
         valueFiles:
