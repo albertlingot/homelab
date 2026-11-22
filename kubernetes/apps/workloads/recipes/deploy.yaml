@@ -20,7 +20,7 @@ spec:
       restartPolicy: Always
       automountServiceAccountToken: false
       containers:
-        - image: vabene1111/recipes:2.7.2
+        - image: vabene1111/recipes:2.7.6
           name: recipes
           ports:
             - name: http
